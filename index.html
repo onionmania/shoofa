@@ -459,7 +459,7 @@ async function joinPick(fid) {
 function card(t) {
   const [sk, sl] = tripStatus(t);
   return `<a class="card" href="#/trip/${t.id}"><div class="thumb" style="${t.cover ? `background-image:url(${t.cover})` : ''}">${t.cover ? '' : '🏕️'}<span class="badge ${sk}">${sl}</span></div>
-    <div class="ct"><b>${esc(t.title)}</b><small>${dRange(t)}</small><small>${esc(t.place || '')}${t.place ? ' · ' : ''}${(t.families || []).length}가족</small></div></a>`;
+    <div class="ct"><b>${cardTitle(t)}</b><small>${dRange(t)} · ${(t.families || []).length}가족</small></div></a>`;
 }
 function homeView() {
   const trips = [...S.trips].sort((a, b) => b.start_date.localeCompare(a.start_date));
@@ -541,14 +541,21 @@ function viewPhoto(tid, i) { openSheet(`<img src="${trip(tid).photos[i]}" style=
 
 /* ===== 여행 추가/편집 ===== */
 let F = null;
+const ORD = ['첫번째', '두번째', '세번째', '네번째', '다섯번째', '여섯번째', '일곱번째', '여덟번째', '아홉번째', '열번째', '열한번째', '열두번째'];
+function autoTitle(dateStr, exceptId) {
+  const y = (dateStr || today()).slice(0, 4), n = S.trips.filter(t => t.id !== exceptId && (t.start_date || '').slice(0, 4) === y).length;
+  return `${y}년도 ${ORD[n] || (n + 1) + '번째'}`;
+}
+const cardTitle = t => esc(t.title) + (t.place ? ` #${esc(t.place)}` : '');
 function tripForm(t) {
   if (!F || F._for !== (t ? t.id : 'new')) {
     F = t ? JSON.parse(JSON.stringify(t)) : { id: uid(), title: '', place: '', start_date: today(), end_date: addDays(today(), 1), album_url: '', memo: '', cover: '', photos: [], families: [], paid: [] };
+    if (!t) { F.title = autoTitle(F.start_date); F._auto = true; }
     F._for = t ? t.id : 'new'; COVER_SRC = null;
   }
   app.innerHTML = `${topBar(t ? '여행 편집' : '새 여행', `<a class="ibtn" href="${t ? '#/trip/' + t.id : '#/home'}" onclick="F=null">취소</a>`)}
   <main class="narrow">
-    <div class="row2"><label class="f"><span>여행 이름</span><input class="in" value="${esc(F.title)}" oninput="F.title=this.value" placeholder="예: 겨울 스키캠프"></label>
+    <div class="row2"><label class="f"><span>여행 이름</span><input class="in" id="ftitle" value="${esc(F.title)}" oninput="F.title=this.value;F._auto=false" placeholder="예: 2026년도 첫번째"></label>
       <label class="f"><span>장소</span><input class="in" value="${esc(F.place)}" oninput="F.place=this.value" placeholder="예: 평창"></label></div>
     <div class="f" style="margin-bottom:16px"><span>기간</span>
       <button type="button" class="rngbtn" id="rngbtn" onclick="rcToggle()"><span id="rngtxt"></span><small id="rngdur"></small></button>
@@ -743,7 +750,8 @@ function rcPick(k) {
   else if (k < RC.start) { RC.end = RC.start; RC.start = k; }
   else RC.end = k;
   RC.hover = null; RC.focusKey = k; rcPaint(); rcSummary(); rcRoving();
-  if (RC.start !== null && RC.end !== null) { F.start_date = rcToStr(RC.start); F.end_date = rcToStr(RC.end); rcFieldText(); }
+  if (RC.start !== null && RC.end !== null) { F.start_date = rcToStr(RC.start); F.end_date = rcToStr(RC.end); rcFieldText();
+    if (F._auto) { F.title = autoTitle(F.start_date, F._for); const ti = $('#ftitle'); if (ti) ti.value = F.title; } }
 }
 function rcToggle() { const p = $('#u030'); p.hidden = !p.hidden; $('#rngbtn').classList.toggle('open', !p.hidden); }
 function rcDone() { if (RC.start === null || RC.end === null) return; rcToggle(); }
@@ -753,7 +761,7 @@ async function saveTrip() {
   if (!F.title.trim()) return toast('여행 이름을 입력해 주세요');
   if (F.end_date < F.start_date) return toast('종료일이 시작일보다 빨라요');
   if (!F.families.length) return toast('참가 가족을 골라 주세요');
-  const row = { ...F }; delete row._for;
+  const row = { ...F }; delete row._for; delete row._auto;
   try { const saved = await db.save('trips', row); const i = S.trips.findIndex(x => x.id === saved.id); if (i >= 0) S.trips[i] = saved; else S.trips.push(saved);
     F = null; toast('저장했어요'); location.hash = '#/trip/' + saved.id; } catch (e) { toast('저장 실패: ' + e.message); }
 }

@@ -852,7 +852,7 @@ async function saveTrip() {
   if (!F.title.trim()) return toast('여행 이름을 입력해 주세요');
   if (F.end_date < F.start_date) return toast('종료일이 시작일보다 빨라요');
   if (!F.families.length) return toast('참가 가족을 골라 주세요');
-  const row = { ...F }; delete row._for; delete row._auto; if (F._for !== 'new') delete row.lodgings;
+  const row = { ...F }; Object.keys(row).filter(k => k[0] === '_').forEach(k => delete row[k]); if (F._for !== 'new') delete row.lodgings;
   try { const saved = await db.save('trips', row); const i = S.trips.findIndex(x => x.id === saved.id); if (i >= 0) S.trips[i] = saved; else S.trips.push(saved);
     F = null; toast('저장했어요'); location.hash = '#/trip/' + saved.id; } catch (e) { toast('저장 실패: ' + e.message); }
 }

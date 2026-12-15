@@ -1,0 +1,15 @@
+# Supabase 무료 플랜은 일주일 동안 활동이 없으면 프로젝트가 잠들어요.
+# 3일마다 가볍게 접속해서 깨어 있게 유지합니다.
+name: keepalive
+on:
+  schedule:
+    - cron: '17 3 */3 * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        run: |
+          curl -fsS "https://vwtrijhpntvetxiyalwy.supabase.co/rest/v1/app_config?select=key" \
+            -H "apikey: sb_publishable_YoSb8kJiAmZOzdwWxPO70Q_AxtkIy5z" -o /dev/null -w "status %{http_code}\n"

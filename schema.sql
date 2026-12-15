@@ -141,3 +141,6 @@ grant execute on function invite_families(text) to authenticated;
 grant execute on function join_group(text, uuid, text, text) to authenticated;
 grant execute on function norm_code(text) to authenticated;
 grant execute on function is_member() to authenticated;
+
+-- 숙소 카드 (여행마다 여러 곳)
+alter table trips add column if not exists lodgings jsonb not null default '[]'::jsonb;

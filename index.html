@@ -239,6 +239,18 @@ textarea.in{min-height:80px;resize:vertical}
 .lg details .ln{margin-top:8px}
 .drag{outline:2.5px dashed var(--g);outline-offset:-3px;background-color:var(--g2)!important}
 .prev-cover{text-align:center;line-height:1.5}
+.chips.cats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.chip.cat{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0;border-radius:12px;font-weight:700;font-size:13px}
+.chip.cat span:first-child{font-size:19px;line-height:1}
+.fl.hk{flex-wrap:wrap}
+.kc{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;justify-content:flex-end}
+.kb{border:1.5px solid var(--line);background:#fff;color:#aeb3b0;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer;line-height:1.2}
+.kb.m.on{background:#eaf2fe;border-color:#2f7de1;color:#2f7de1}
+.kb.f.on{background:#fdecf3;border-color:#e0457b;color:#e0457b}
+.kb.u.on{background:var(--g2);border-color:var(--g);color:var(--g)}
+.kb.pop{animation:kbpop .3s cubic-bezier(.34,1.45,.64,1) backwards}
+@keyframes kbpop{from{transform:scale(.55);opacity:0}}
+@media (prefers-reduced-motion:reduce){.kb.pop{animation:none}}
 </style>
 </head>
 <body>
@@ -255,7 +267,7 @@ const CONFIG = {
   SETTLE_DAYS: 3   // 여행이 끝난 뒤 며칠 동안 여행 페이지가 첫 화면으로 열릴지
 };
 const DEMO = !CONFIG.SUPABASE_URL;
-const CATS = [['장보기','🛒'],['식사','🍚'],['숙소','🏠'],['교통','🚗'],['입장료','🎟️'],['간식','🍦'],['기타','📦']];
+const CATS = [['숙소','🏠'],['장보기','🛒'],['식사','🍚'],['입장료','🎟️'],['기타','📦']];
 
 /* ===== 유틸 ===== */
 const $ = s => document.querySelector(s);
@@ -329,6 +341,10 @@ async function loadAll() {
   const [f, t, e] = await Promise.all([db.all('families'), db.all('trips'), db.all('expenses')]);
   S.families = f.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
   S.trips = t; S.expenses = e;
+  const ids = new Set(S.families.map(x => x.id));
+  S.trips.forEach(x => { x.families = (x.families || []).filter(y => ids.has(y.fid)); });
+  S.expenses = S.expenses.filter(x => ids.has(x.payer)); S.expenses.forEach(x => { x.targets = (x.targets || []).filter(y => ids.has(y.fid)); });
+  S.expenses = S.expenses.filter(x => x.targets.length);
 }
 const myFam = () => S.profile && S.profile.family_id;
 const fam = id => S.families.find(f => f.id === id);
@@ -644,17 +660,26 @@ function tripForm(t) {
   drawFamPick(); drawPhotos(); rcInit();
   dropZone($('#pcover'), fs => coverFromFile(fs[0])); dropZone($('#pphotos').parentNode, fs => addPhotoFiles(fs));
 }
+const kidsSel = (x, f) => x.k || kidsOf(f).map((_, i) => i);
+const famN0 = (f, k) => Math.max(1, splitNames(f.adults).length + k.length);
 function drawFamPick() {
-  const on = new Map(F.families.map(x => [x.fid, x.n]));
+  const on = new Map(F.families.map(x => [x.fid, x]));
   $('#fcount').textContent = `${F.families.length}가족 ${F.families.reduce((a, x) => a + x.n, 0)}명 선택`;
-  $('#fpick').innerHTML = S.families.map(f => { const sel = on.has(f.id); const n = sel ? on.get(f.id) : headcount(f);
-    return `<div class="fl ${sel ? '' : 'off'}"><input type="checkbox" ${sel ? 'checked' : ''} onchange="famToggle('${f.id}',this.checked)"><div class="nm">${esc(f.name)}</div>
-      ${sel ? `<div class="step"><button onclick="famN('${f.id}',-1)">−</button><span>${n}명</span><button onclick="famN('${f.id}',1)">+</button></div>` : ''}</div>`; }).join('')
+  $('#fpick').innerHTML = S.families.map(f => {
+    const x = on.get(f.id), sel = !!x, kids = kidsOf(f), ks = sel ? kidsSel(x, f) : [], pop = F._pop === f.id;
+    return `<div class="fl ${sel ? 'hk' : 'off'}"><input type="checkbox" ${sel ? 'checked' : ''} onchange="famToggle('${f.id}',this.checked)"><div class="nm">${esc(f.name)}</div>
+      ${sel && kids.length ? `<div class="kc">${kids.map((k, i) => `<button type="button" class="kb ${k.gender === 'M' ? 'm' : k.gender === 'F' ? 'f' : 'u'} ${ks.includes(i) ? 'on' : ''} ${pop ? 'pop' : ''}" style="${pop ? `animation-delay:${i * 60}ms` : ''}" onclick="famKid('${f.id}',${i})">${k.gender === 'M' ? '♂' : k.gender === 'F' ? '♀' : '·'} ${esc(k.name || '이름 없음')}</button>`).join('')}</div>` : ''}</div>`; }).join('')
     || '<p style="color:var(--sub)">먼저 <a href="#/families" style="color:var(--g);font-weight:700">가족 명단</a>을 등록해 주세요</p>';
+  F._pop = null;
 }
-function famToggle(fid, on) { F.families = F.families.filter(x => x.fid !== fid); if (on) F.families.push({ fid, n: headcount(fam(fid)) }); drawFamPick(); }
-function famAll(on) { F.families = on ? S.families.map(f => ({ fid: f.id, n: headcount(f) })) : []; drawFamPick(); }
-function famN(fid, d) { const x = F.families.find(x => x.fid === fid); x.n = Math.max(1, x.n + d); drawFamPick(); }
+function famEntry(f) { const k = kidsOf(f).map((_, i) => i); return { fid: f.id, n: famN0(f, k), k }; }
+function famToggle(fid, on) { F.families = F.families.filter(x => x.fid !== fid); if (on) { F.families.push(famEntry(fam(fid))); F._pop = fid; } drawFamPick(); }
+function famAll(on) { F.families = on ? S.families.map(famEntry) : []; drawFamPick(); }
+function famKid(fid, i) {
+  const x = F.families.find(y => y.fid === fid), f = fam(fid); if (!x || !f) return;
+  const k = new Set(kidsSel(x, f)); k.has(i) ? k.delete(i) : k.add(i);
+  x.k = [...k].sort((a, b) => a - b); x.n = famN0(f, x.k); drawFamPick();
+}
 /* --- 대표 사진 자르기: 4:3 틀 안에서 드래그로 위치, 슬라이더·휠·두 손가락으로 확대/축소 --- */
 let COVER_SRC = null, CV = null;
 async function setCover(inp) { const f = inp.files[0]; inp.value = ''; if (f) coverFromFile(f); }
@@ -845,6 +870,7 @@ function openExp(tid, eid) {
   const d = today(); const day = d < t.start_date ? t.start_date : d > t.end_date ? t.end_date : d;
   E = e ? JSON.parse(JSON.stringify(e)) : { id: uid(), trip_id: tid, title: '', category: '장보기', amount: 0, payer: tf.some(x => x.fid === myFam()) ? myFam() : tf[0].fid, mode: 'family', targets: tf.map(x => ({ fid: x.fid, n: x.n })), spent_on: day, history: [] };
   E._new = !e;
+  if (!CATS.some(c => c[0] === E.category)) E.category = '기타';
   E._n = Object.fromEntries(tf.map(x => [x.fid, x.n]));
   (e ? e.targets : []).forEach(x => E._n[x.fid] = x.n);
   E._on = new Set(E.targets.map(x => x.fid));
@@ -852,7 +878,7 @@ function openExp(tid, eid) {
   const last = (E.history || []).slice(-1)[0];
   openSheet(`<h3>${E._new ? '지출 추가' : '지출 수정'}</h3>
     <input class="amtin" id="eamt" inputmode="numeric" placeholder="0원" value="${E.amount ? E.amount.toLocaleString('ko-KR') : ''}" oninput="E.amount=+this.value.replace(/\\D/g,'');this.value=E.amount?E.amount.toLocaleString('ko-KR'):'';drawPreview()">
-    <div class="chips" style="margin:14px 0">${CATS.map(([c, i]) => `<button class="chip ${E.category === c ? 'on' : ''}" onclick="E.category='${c}';document.querySelectorAll('#sheet .chips .chip').forEach(b=>b.classList.toggle('on',b.dataset.c==='${c}'))" data-c="${c}">${i} ${c}</button>`).join('')}</div>
+    <div class="chips cats" style="margin:14px 0">${CATS.map(([c, i]) => `<button class="chip cat ${E.category === c ? 'on' : ''}" onclick="E.category='${c}';document.querySelectorAll('#sheet .chips .chip').forEach(b=>b.classList.toggle('on',b.dataset.c==='${c}'))" data-c="${c}"><span>${i}</span><span>${c}</span></button>`).join('')}</div>
     <label class="f"><span>내용 (선택)</span><input class="in" value="${esc(E.title)}" oninput="E.title=this.value" placeholder="예: 이마트 장보기, 아쿠아리움 입장료"></label>
     <div class="row2"><label class="f"><span>결제한 가족</span><select class="in" onchange="E.payer=this.value">${tf.map(x => `<option value="${x.fid}" ${E.payer === x.fid ? 'selected' : ''}>${esc(famName(x.fid))}${x.fid === myFam() ? ' (우리)' : ''}</option>`).join('')}</select></label>
       <label class="f"><span>날짜</span><input type="date" class="in" value="${E.spent_on}" onchange="E.spent_on=this.value"></label></div>
@@ -954,9 +980,17 @@ async function saveFam() {
 }
 async function delFam() {
   if (G.id === myFam()) return toast('지금 접속 중인 우리 가족은 삭제할 수 없어요. 이름이나 정보는 수정할 수 있어요');
-  const used = S.trips.some(t => (t.families || []).some(x => x.fid === G.id));
-  if (!(await ask(used ? `${famName(G.id)}은(는) 여행 기록에 들어 있어요. 삭제하면 기록에 '(삭제된 가족)'으로 보여요. 그래도 삭제할까요?` : `${famName(G.id)}을(를) 삭제할까요?`))) return;
-  try { await db.del('families', G.id); S.families = S.families.filter(x => x.id !== G.id); G = null; render(); } catch (e) { toast('삭제 실패: ' + e.message); }
+  const id = G.id, trs = S.trips.filter(t => (t.families || []).some(x => x.fid === id)), paid = S.expenses.filter(e => e.payer === id);
+  const note = trs.length ? `\n여행 ${trs.length}곳의 참가 목록에서 빠지${paid.length ? `고, 이 가족이 결제한 지출 ${paid.length}건도 함께 삭제돼요` : '어요'}.` : '';
+  if (!(await ask(`${famName(id)}을(를) 삭제할까요?${note}`))) return;
+  try {
+    for (const e of paid) await db.del('expenses', e.id);
+    for (const e of S.expenses.filter(e => e.payer !== id && (e.targets || []).some(x => x.fid === id))) { const targets = e.targets.filter(x => x.fid !== id); await db.update('expenses', e.id, { targets }); e.targets = targets; }
+    for (const t of trs) { const families = t.families.filter(x => x.fid !== id); await db.update('trips', t.id, { families }); t.families = families; }
+    await db.del('families', id);
+    S.expenses = S.expenses.filter(e => e.payer !== id && (e.targets || []).length);
+    S.families = S.families.filter(x => x.id !== id); G = null; render();
+  } catch (e) { toast('삭제 실패: ' + e.message); }
 }
 
 /* ===== 시트 ===== */

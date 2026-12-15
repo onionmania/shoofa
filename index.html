@@ -264,7 +264,6 @@ textarea.in{min-height:80px;resize:vertical}
 const CONFIG = {
   SUPABASE_URL: 'https://vwtrijhpntvetxiyalwy.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_YoSb8kJiAmZOzdwWxPO70Q_AxtkIy5z',
-  SETTLE_DAYS: 3   // 여행이 끝난 뒤 며칠 동안 여행 페이지가 첫 화면으로 열릴지
 };
 const DEMO = !CONFIG.SUPABASE_URL;
 const CATS = [['숙소','🏠'],['장보기','🛒'],['식사','🍚'],['입장료','🎟️'],['기타','📦']];
@@ -397,7 +396,7 @@ function tripStatus(t) {
 }
 function activeTrip() {
   const d = today();
-  return S.trips.filter(t => t.start_date <= d && daysBetween(t.end_date, d) <= CONFIG.SETTLE_DAYS)
+  return S.trips.filter(t => t.start_date <= d && d <= t.end_date)
     .sort((a, b) => b.start_date.localeCompare(a.start_date))[0];
 }
 

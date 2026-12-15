@@ -224,6 +224,8 @@ textarea.in{min-height:80px;resize:vertical}
 .u030-ok[aria-disabled="true"]{opacity:.3}
 .u030-ok:active{transform:scale(.95)}
 @media (prefers-reduced-motion:reduce){.u030,.u030 *,.u030 *::before,.u030 *::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+.ptag{color:var(--g);font-weight:700;white-space:nowrap}
+.hero .ptag{color:#fff;opacity:.85;font-size:.6em;font-weight:600;margin-left:4px}
 </style>
 </head>
 <body>
@@ -477,7 +479,7 @@ function tripView(t) {
   const tab = TAB[t.id] || (sk === 'done' || sk === 'plan' ? 'info' : sk === 'settle' ? 'settle' : 'exp');
   app.innerHTML = `${demoBar()}<header class="hero" style="${t.cover ? `background-image:url(${t.cover})` : ''}">
       <a class="back" href="#/home">‹ 전체 여행</a><a class="edit" href="#/trip/${t.id}/edit">편집</a>
-      <div class="ht"><span class="badge ${sk}">${sl}</span><h1>${esc(t.title)}</h1><p>${dRange(t)}${t.place ? ' · ' + esc(t.place) : ''} · ${(t.families || []).length}가족 ${tripN(t)}명</p></div>
+      <div class="ht"><span class="badge ${sk}">${sl}</span><h1>${cardTitle(t)}</h1><p>${dRange(t)} · ${(t.families || []).length}가족 ${tripN(t)}명</p></div>
     </header>
     <div class="tabs">${[['exp', '지출'], ['settle', '정산'], ['info', '기록']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="TAB['${t.id}']='${k}';render()">${l}</button>`).join('')}</div>
     <main class="tm">${tab === 'exp' ? expTab(t) : tab === 'settle' ? settleTab(t) : infoTab(t)}</main>
@@ -541,12 +543,11 @@ function viewPhoto(tid, i) { openSheet(`<img src="${trip(tid).photos[i]}" style=
 
 /* ===== 여행 추가/편집 ===== */
 let F = null;
-const ORD = ['첫번째', '두번째', '세번째', '네번째', '다섯번째', '여섯번째', '일곱번째', '여덟번째', '아홉번째', '열번째', '열한번째', '열두번째'];
 function autoTitle(dateStr, exceptId) {
   const y = (dateStr || today()).slice(0, 4), n = S.trips.filter(t => t.id !== exceptId && (t.start_date || '').slice(0, 4) === y).length;
-  return `${y}년도 ${ORD[n] || (n + 1) + '번째'}`;
+  return `${y}년 제${n + 1}회`;
 }
-const cardTitle = t => esc(t.title) + (t.place ? ` #${esc(t.place)}` : '');
+const cardTitle = t => esc(t.title) + (t.place ? ` <span class="ptag">#${esc(t.place)}</span>` : '');
 function tripForm(t) {
   if (!F || F._for !== (t ? t.id : 'new')) {
     F = t ? JSON.parse(JSON.stringify(t)) : { id: uid(), title: '', place: '', start_date: today(), end_date: addDays(today(), 1), album_url: '', memo: '', cover: '', photos: [], families: [], paid: [] };
@@ -555,7 +556,7 @@ function tripForm(t) {
   }
   app.innerHTML = `${topBar(t ? '여행 편집' : '새 여행', `<a class="ibtn" href="${t ? '#/trip/' + t.id : '#/home'}" onclick="F=null">취소</a>`)}
   <main class="narrow">
-    <div class="row2"><label class="f"><span>여행 이름</span><input class="in" id="ftitle" value="${esc(F.title)}" oninput="F.title=this.value;F._auto=false" placeholder="예: 2026년도 첫번째"></label>
+    <div class="row2"><label class="f"><span>여행 이름</span><input class="in" id="ftitle" value="${esc(F.title)}" oninput="F.title=this.value;F._auto=false" placeholder="예: 2026년 제1회"></label>
       <label class="f"><span>장소</span><input class="in" value="${esc(F.place)}" oninput="F.place=this.value" placeholder="예: 평창"></label></div>
     <div class="f" style="margin-bottom:16px"><span>기간</span>
       <button type="button" class="rngbtn" id="rngbtn" onclick="rcToggle()"><span id="rngtxt"></span><small id="rngdur"></small></button>
@@ -898,17 +899,17 @@ function closeSheet(silent) { $('#sheet').classList.remove('open'); $('#ov').sty
 
 /* ===== 데모 데이터 ===== */
 function seedDemo() {
-  if (LS.get('seeded2', false)) return;
+  if (LS.get('seeded3', false)) return;
   LS.set('profile', null);
   const demo = [['김민수, 이지은', [['도현', 'M', 2020]]], ['박준호, 최수진', [['서윤', 'F', 2020], ['서준', 'M', 2022]]], ['정현우, 한소희', [['하준', 'M', 2019]]], ['강태양, 오미래', [['지아', 'F', 2021]]], ['윤성민, 서예린', [['시우', 'M', 2020], ['시아', 'F', 2018]]], ['임재현, 송다은', [['예준', 'M', 2020]]], ['한동욱, 배수아', [['유나', 'F', 2019]]], ['조영훈, 문지혜', [['지호', 'M', 2021], ['지안', 'F', 2023]]], ['신동현, 권나연', [['은우', 'M', 2020]]], ['홍석진, 양하늘', [['수아', 'F', 2020]]], ['류승우, 백채원', [['도윤', 'M', 2019], ['다온', 'F', 2022]]], ['남궁민, 하윤서', [['로아', 'F', 2021]]]];
   const fams = demo.map(([ad, ks], i) => ({ id: uid(), name: splitNames(ad).join('·'), adults: ad, kids: ks.map(([name, gender, year]) => ({ name, gender, year })), account: i % 3 === 2 ? '' : `예시은행 000-00-00000${i}` })).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   const pick = (n) => fams.slice(0, n).map(f => ({ fid: f.id, n: headcount(f) }));
   const d = today();
   const trips = [
-    { id: uid(), title: '가평 봄 글램핑', place: '경기 가평', start_date: '2026-04-25', end_date: '2026-04-26', families: pick(9), album_url: 'https://photos.google.com/', memo: '첫 단체 글램핑! 밤에 다 같이 마시멜로 구움', cover: '', photos: [], paid: [] },
-    { id: uid(), title: '태안 여름 바다', place: '충남 태안', start_date: '2026-08-14', end_date: '2026-08-16', families: pick(11), album_url: '', memo: '', cover: '', photos: [], paid: [] },
-    { id: uid(), title: '겨울 강원도 눈놀이', place: '강원 평창', start_date: addDays(d, -1), end_date: addDays(d, 1), families: pick(10), album_url: '', memo: '', cover: '', photos: [], paid: [] },
-    { id: uid(), title: '봄 제주 여행', place: '제주', start_date: '2027-04-10', end_date: '2027-04-12', families: pick(8), album_url: '', memo: '', cover: '', photos: [], paid: [] }
+    { id: uid(), title: '2026년 제1회', place: '가평', start_date: '2026-04-25', end_date: '2026-04-26', families: pick(9), album_url: 'https://photos.google.com/', memo: '첫 단체 글램핑! 밤에 다 같이 마시멜로 구움', cover: '', photos: [], paid: [] },
+    { id: uid(), title: '2026년 제2회', place: '태안', start_date: '2026-08-14', end_date: '2026-08-16', families: pick(11), album_url: '', memo: '', cover: '', photos: [], paid: [] },
+    { id: uid(), title: '2026년 제3회', place: '평창', start_date: addDays(d, -1), end_date: addDays(d, 1), families: pick(10), album_url: '', memo: '', cover: '', photos: [], paid: [] },
+    { id: uid(), title: '2027년 제1회', place: '제주', start_date: '2027-04-10', end_date: '2027-04-12', families: pick(8), album_url: '', memo: '', cover: '', photos: [], paid: [] }
   ];
   const ex = []; const mk = (t, title, category, amount, payerIdx, mode, skip = [], day = 0) => {
     const tg = t.families.filter((x, i) => !skip.includes(i)); ex.push({ id: uid(), trip_id: t.id, title, category, amount, payer: t.families[payerIdx].fid, mode, targets: tg, spent_on: addDays(t.start_date, day), updated_by: famName(t.families[payerIdx].fid), updated_at: new Date().toISOString(), history: [] }); };
@@ -918,7 +919,7 @@ function seedDemo() {
   mk(trips[2], '평창 펜션', '숙소', 1600000, 0, 'family'); mk(trips[2], '장보기', '장보기', 438000, 1, 'person'); mk(trips[2], '눈썰매장', '입장료', 252000, 3, 'person', [4, 9], 1);
   S.trips = trips; S.expenses = ex;
   trips.slice(0, 2).forEach(t => t.paid = settle(t).transfers.map(pkey));
-  LS.set('families', fams); LS.set('trips', trips); LS.set('expenses', ex); LS.set('seeded2', true);
+  LS.set('families', fams); LS.set('trips', trips); LS.set('expenses', ex); LS.set('seeded3', true);
 }
 
 /* ===== 시작 ===== */

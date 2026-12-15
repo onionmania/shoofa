@@ -113,8 +113,14 @@ textarea.in{min-height:80px;resize:vertical}
 .ph{position:relative}.ph button{position:absolute;top:4px;right:4px;border:0;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;width:24px;height:24px;cursor:pointer}
 .hist{font-size:12px;color:var(--sub);background:var(--bg);border-radius:10px;padding:10px;margin-top:10px}
 .fam{display:flex;gap:12px;align-items:center}
-.kid{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;background:var(--bg);border-radius:12px;padding:10px;margin-bottom:8px}
-.kid .in{padding:10px;font-size:15px}.kid .seg{min-width:104px}.kid .seg button{padding:8px 4px}
+.kid{display:flex;gap:6px;align-items:center;background:var(--bg);border-radius:12px;padding:8px;margin-bottom:8px}
+.kid .in{padding:9px 8px;font-size:15px;min-width:0}
+.kid select.in{flex:0 0 98px;padding-left:8px;padding-right:0;font-size:14px}
+.kid input.in{flex:1}
+.kid .gb{flex:0 0 34px;height:38px;border:1.5px solid var(--line,#ddd);background:#fff;border-radius:10px;font-size:23px;font-weight:700;color:#c9c9c9;cursor:pointer;padding:0;line-height:1}
+.kid .gb.m.on{color:#2f7de1;border-color:#2f7de1;background:#eaf2fe}
+.kid .gb.f.on{color:#e0457b;border-color:#e0457b;background:#fdecf3}
+.kid .x{flex:0 0 26px;border:0;background:none;color:var(--sub);font-size:18px;cursor:pointer;padding:0}
 .av{width:42px;height:42px;border-radius:50%;background:var(--g2);color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
 .card,.item,.tr{transition:transform .15s,box-shadow .15s}
 .thumb .emo{opacity:.85}
@@ -614,7 +620,7 @@ async function familiesView() {
   } catch (e) {}
 }
 let G = null;
-const YEARS = (() => { const y = new Date().getFullYear(), a = []; for (let i = y; i >= y - 20; i--) a.push(i); return a; })();
+const YEARS = (() => { const y = new Date().getFullYear(), a = []; for (let i = y; i >= 2015; i--) a.push(i); return a; })();
 function openFam(id) {
   const f = id ? fam(id) : null;
   G = f ? { ...f, kids: kidsOf(f).map(k => ({ ...k })) } : { id: uid(), name: '', adults: '', kids: [], account: '' }; G._new = !f;
@@ -627,10 +633,12 @@ function openFam(id) {
   drawKids();
 }
 function drawKids() {
-  $('#gkids').innerHTML = G.kids.map((k, i) => `<div class="kid"><input class="in" value="${esc(k.name)}" placeholder="이름" oninput="G.kids[${i}].name=this.value">
-    <div class="seg"><button class="${k.gender === 'M' ? 'on' : ''}" onclick="G.kids[${i}].gender='M';drawKids()">남</button><button class="${k.gender === 'F' ? 'on' : ''}" onclick="G.kids[${i}].gender='F';drawKids()">여</button></div>
-    <select class="in" onchange="G.kids[${i}].year=this.value"><option value="">출생연도</option>${YEARS.map(y => `<option value="${y}" ${String(k.year) === String(y) ? 'selected' : ''}>${y}년생</option>`).join('')}</select>
-    <button class="link" style="color:var(--r);justify-self:end" onclick="G.kids.splice(${i},1);drawKids()">삭제</button></div>`).join('')
+  $('#gkids').innerHTML = G.kids.map((k, i) => {
+    const ys = YEARS.includes(+k.year) || !k.year ? YEARS : [...YEARS, +k.year].sort((a, b) => b - a);
+    return `<div class="kid"><select class="in" onchange="G.kids[${i}].year=this.value"><option value="">출생연도</option>${ys.map(y => `<option value="${y}" ${String(k.year) === String(y) ? 'selected' : ''}>${y}년생</option>`).join('')}</select>
+    <input class="in" value="${esc(k.name)}" placeholder="이름" oninput="G.kids[${i}].name=this.value">
+    <button class="gb m ${k.gender === 'M' ? 'on' : ''}" aria-label="남" onclick="G.kids[${i}].gender='M';drawKids()">♂</button><button class="gb f ${k.gender === 'F' ? 'on' : ''}" aria-label="여" onclick="G.kids[${i}].gender='F';drawKids()">♀</button>
+    <button class="x" aria-label="삭제" onclick="G.kids.splice(${i},1);drawKids()">✕</button></div>`; }).join('')
     || '';
 }
 async function saveFam() {

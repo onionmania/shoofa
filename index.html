@@ -109,7 +109,7 @@ textarea.in{min-height:80px;resize:vertical}
 .center{min-height:80vh;display:flex;flex-direction:column;justify-content:center;padding:24px}
 .logo{font-size:54px}.center h1{font-size:26px;margin:10px 0 4px}.center p{color:var(--sub);margin:0 0 28px}
 .gbtn{background:#fff;color:#222;border:1px solid var(--line)}
-.prev-cover{width:100%;aspect-ratio:16/9;border-radius:12px;background:var(--bg) center/cover;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:13px;cursor:pointer;margin-bottom:8px}
+.prev-cover{width:100%;max-width:420px;aspect-ratio:4/3;border-radius:12px;background:var(--bg) center/cover;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:13px;cursor:pointer;margin-bottom:8px}
 .ph{position:relative}.ph button{position:absolute;top:4px;right:4px;border:0;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;width:24px;height:24px;cursor:pointer}
 .hist{font-size:12px;color:var(--sub);background:var(--bg);border-radius:10px;padding:10px;margin-top:10px}
 .fam{display:flex;gap:12px;align-items:center}
@@ -166,6 +166,63 @@ textarea.in{min-height:80px;resize:vertical}
   .fab{left:auto;right:max(28px,calc(50% - 532px));transform:none;bottom:28px}
   #toast{bottom:40px}
 }
+
+/* 기간 달력 + 대표 사진 자르기 */
+.rngbtn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;font-size:15.5px;font-weight:650;cursor:pointer;text-align:left}
+.rngbtn small{font-size:12px;color:var(--g);font-weight:700;white-space:nowrap}
+.rngbtn.open{border-color:var(--g)}
+.crop{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;border-radius:12px;background:#1d1d1d;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.crop:active{cursor:grabbing}
+.crop img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none;will-change:transform}
+.crop::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to right,transparent calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(to bottom,transparent calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% + .5px),transparent calc(66.66% + .5px));border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.zoomrow{display:flex;align-items:center;gap:12px;margin-top:14px;color:var(--sub);font-weight:800;font-size:18px}
+.zoomrow input{flex:1;accent-color:var(--g)}
+/* lucianLabs #030 기간 선택 달력 — 이 앱의 색에 맞춰 토큰만 연결 */
+.u030{--ux-surface:#fff;--ux-surface-2:var(--bg);--ux-surface-3:#ece7dc;--ux-ink:var(--ink);--ux-ink-2:#57605b;--ux-ink-3:#98a09b;--ux-line:var(--line);--ux-accent:var(--g);--ux-accent-soft:rgba(47,111,94,.14);--ux-accent-ink:#fff;--ux-danger:var(--r);--ux-ease:cubic-bezier(.2,.8,.2,1);--ux-spring:cubic-bezier(.34,1.45,.64,1);
+  position:relative;width:100%;margin-top:8px;padding:14px 12px 12px;border-radius:18px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line);color:var(--ux-ink);letter-spacing:-.01em;-webkit-tap-highlight-color:transparent}
+.u030,.u030 *,.u030 *::before,.u030 *::after{box-sizing:border-box}
+.u030 button{font:inherit;color:inherit;cursor:pointer}
+.u030 :focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
+.u030[hidden]{display:none}
+.u030-pills{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.u030-pill{padding:9px 12px;border-radius:14px;background:var(--ux-surface-2);box-shadow:inset 0 0 0 1.5px transparent;transition:box-shadow .3s var(--ux-ease),background-color .3s}
+.u030-pill small{display:block;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--ux-ink-3)}
+.u030-pill b{display:block;margin-top:2px;font-size:15px;font-weight:740;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.u030-pill b.ph{color:var(--ux-ink-3);font-weight:600}
+.u030-pill.on{background:var(--ux-surface);box-shadow:inset 0 0 0 2px var(--ux-accent)}
+.u030-top{display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px}
+.u030-m{position:relative;height:24px;overflow:hidden;flex:1}
+.u030-m span{position:absolute;left:0;top:0;line-height:24px;font-size:16.5px;font-weight:760;letter-spacing:-.03em;transition:transform .45s var(--ux-ease),opacity .3s}
+.u030-nav{display:flex;gap:4px}
+.u030-nav button{width:34px;height:34px;border:0;padding:0;border-radius:50%;background:var(--ux-surface-2);display:grid;place-items:center;transition:transform .35s var(--ux-spring),background-color .2s}
+.u030-nav button:hover{background:var(--ux-surface-3)}
+.u030-nav button:active{transform:scale(.88)}
+.u030-nav svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.u030-wk{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:4px;font-size:12px;font-weight:700;color:var(--ux-ink-3);text-align:center}
+.u030-wk span:first-child{color:var(--ux-danger)}
+.u030-view{position:relative;height:270px;overflow:hidden}
+.u030-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr);row-gap:2px;transition:transform .45s var(--ux-ease),opacity .35s var(--ux-ease)}
+.u030-cell{position:relative;display:grid;place-items:center}
+.u030-cell::before{content:"";position:absolute;left:0;right:0;top:5px;bottom:5px;background:var(--ux-accent-soft);opacity:0;transition:opacity .2s var(--ux-ease)}
+.u030-cell.in::before{opacity:1}
+.u030-cell.s::before{left:50%;border-radius:0}
+.u030-cell.e::before{right:50%}
+.u030-cell.s.e::before{opacity:0}
+.u030-cell:nth-child(7n+1).in::before{border-radius:12px 0 0 12px}
+.u030-cell:nth-child(7n).in::before{border-radius:0 12px 12px 0}
+.u030-d{position:relative;width:min(40px,100%);aspect-ratio:1;border:0;padding:0;border-radius:50%;background:none;font-size:14.5px;font-weight:620;font-variant-numeric:tabular-nums;transition:background-color .2s var(--ux-ease),color .2s,transform .35s var(--ux-spring)}
+.u030-d:hover{background:var(--ux-surface-2)}
+.u030-d.today::after{content:"";position:absolute;left:50%;bottom:5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ux-accent)}
+.u030-cell.s .u030-d,.u030-cell.e .u030-d{background:var(--ux-accent);color:var(--ux-accent-ink);font-weight:760;box-shadow:0 8px 16px -8px color-mix(in srgb,var(--ux-accent) 80%,transparent);animation:u030-pick .4s var(--ux-spring)}
+.u030-cell.s .u030-d.today::after,.u030-cell.e .u030-d.today::after{background:var(--ux-accent-ink)}
+@keyframes u030-pick{from{transform:scale(.7)}}
+.u030-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:12px 4px 0;border-top:1px solid var(--ux-line)}
+.u030-sum{font-size:13.5px;font-weight:650;color:var(--ux-ink-2)}
+.u030-sum b{color:var(--ux-ink)}
+.u030 .u030-ok{color:#fff;height:40px;padding:0 18px;border:0;border-radius:12px;background:var(--ux-ink);color:#fff;font-size:14px;font-weight:700;transition:opacity .3s,transform .35s var(--ux-spring)}
+.u030-ok[aria-disabled="true"]{opacity:.3}
+.u030-ok:active{transform:scale(.95)}
+@media (prefers-reduced-motion:reduce){.u030,.u030 *,.u030 *::before,.u030 *::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
 </style>
 </head>
 <body>
@@ -481,21 +538,30 @@ let F = null;
 function tripForm(t) {
   if (!F || F._for !== (t ? t.id : 'new')) {
     F = t ? JSON.parse(JSON.stringify(t)) : { id: uid(), title: '', place: '', start_date: today(), end_date: addDays(today(), 1), album_url: '', memo: '', cover: '', photos: [], families: [], paid: [] };
-    F._for = t ? t.id : 'new';
+    F._for = t ? t.id : 'new'; COVER_SRC = null;
   }
   app.innerHTML = `${topBar(t ? '여행 편집' : '새 여행', `<a class="ibtn" href="${t ? '#/trip/' + t.id : '#/home'}" onclick="F=null">취소</a>`)}
   <main class="narrow">
-    <label class="f"><span>여행 이름</span><input class="in" value="${esc(F.title)}" oninput="F.title=this.value" placeholder="예: 겨울 강원도 스키캠프"></label>
-    <label class="f"><span>장소</span><input class="in" value="${esc(F.place)}" oninput="F.place=this.value" placeholder="예: 평창"></label>
-    <div class="row2"><label class="f"><span>시작일</span><input type="date" class="in" value="${F.start_date}" onchange="F.start_date=this.value;if(F.end_date<F.start_date){F.end_date=F.start_date;tripForm(trip(F._for))}"></label>
-      <label class="f"><span>종료일</span><input type="date" class="in" value="${F.end_date}" onchange="F.end_date=this.value"></label></div>
+    <div class="row2"><label class="f"><span>여행 이름</span><input class="in" value="${esc(F.title)}" oninput="F.title=this.value" placeholder="예: 겨울 스키캠프"></label>
+      <label class="f"><span>장소</span><input class="in" value="${esc(F.place)}" oninput="F.place=this.value" placeholder="예: 평창"></label></div>
+    <div class="f" style="margin-bottom:16px"><span>기간</span>
+      <button type="button" class="rngbtn" id="rngbtn" onclick="rcToggle()"><span id="rngtxt"></span><small id="rngdur"></small></button>
+      <div class="u030" id="u030" hidden>
+        <div class="u030-pills"><div class="u030-pill on"><small>시작일</small><b class="u030-a ph">날짜 선택</b></div><div class="u030-pill"><small>종료일</small><b class="u030-b ph">날짜 선택</b></div></div>
+        <div class="u030-top"><div class="u030-m" aria-live="polite"><span></span></div>
+          <div class="u030-nav"><button type="button" data-step="-1" aria-label="이전 달"><svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button><button type="button" data-step="1" aria-label="다음 달"><svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></div></div>
+        <div class="u030-wk" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+        <div class="u030-view"></div>
+        <div class="u030-foot"><span class="u030-sum" aria-live="polite"></span><button class="u030-ok" type="button" aria-disabled="true" onclick="rcDone()">완료</button></div>
+      </div></div>
     <label class="f"><span>참가 가족 · 인원</span></label>
     <div class="box" style="padding:6px 14px">
       <div class="fl"><div class="nm"><b id="fcount"></b></div><button class="link" onclick="famAll(true)">전체 선택</button><button class="link" style="margin-left:10px" onclick="famAll(false)">전체 해제</button></div>
       <div id="fpick"></div>
     </div>
-    <label class="f"><span>대표 사진 (썸네일)</span><div class="prev-cover" id="pcover" style="${F.cover ? `background-image:url(${F.cover})` : ''}" onclick="$('#fcover').click()">${F.cover ? '' : '눌러서 사진 선택'}</div>
-      <input type="file" id="fcover" accept="image/*" hidden onchange="setCover(this)"></label>
+    <div class="f" style="margin-bottom:16px"><span>대표 사진 (썸네일)</span><div class="prev-cover" id="pcover" style="${F.cover ? `background-image:url(${F.cover})` : ''}" onclick="$('#fcover').click()">${F.cover ? '' : '눌러서 사진 선택'}</div>
+      <input type="file" id="fcover" accept="image/*" hidden onchange="setCover(this)">
+      <button type="button" class="btn sm ghost" style="margin-top:2px" id="cadj" ${F.cover ? '' : 'hidden'} onclick="openCrop()">위치 · 크기 조정</button></div>
     <label class="f"><span>추가 사진 (최대 9장)</span><div class="photos" id="pphotos"></div>
       <input type="file" id="fphotos" accept="image/*" multiple hidden onchange="addPhotos(this)">
       <button class="btn sm ghost" style="margin-top:8px" onclick="$('#fphotos').click()">+ 사진 추가</button></label>
@@ -504,7 +570,7 @@ function tripForm(t) {
     <button class="btn block" onclick="saveTrip()">저장</button>
     ${t ? `<button class="btn block danger" style="margin-top:10px" onclick="delTrip()">여행 삭제</button>` : ''}
   </main>`;
-  drawFamPick(); drawPhotos();
+  drawFamPick(); drawPhotos(); rcInit();
 }
 function drawFamPick() {
   const on = new Map(F.families.map(x => [x.fid, x.n]));
@@ -517,7 +583,164 @@ function drawFamPick() {
 function famToggle(fid, on) { F.families = F.families.filter(x => x.fid !== fid); if (on) F.families.push({ fid, n: headcount(fam(fid)) }); drawFamPick(); }
 function famAll(on) { F.families = on ? S.families.map(f => ({ fid: f.id, n: headcount(f) })) : []; drawFamPick(); }
 function famN(fid, d) { const x = F.families.find(x => x.fid === fid); x.n = Math.max(1, x.n + d); drawFamPick(); }
-async function setCover(inp) { if (!inp.files[0]) return; F.cover = await compress(inp.files[0], 1200); const p = $('#pcover'); p.style.backgroundImage = `url(${F.cover})`; p.textContent = ''; }
+/* --- 대표 사진 자르기: 4:3 틀 안에서 드래그로 위치, 슬라이더·휠·두 손가락으로 확대/축소 --- */
+let COVER_SRC = null, CV = null;
+async function setCover(inp) {
+  const f = inp.files[0]; if (!f) return;
+  try { COVER_SRC = await compress(f, 2000, .9); } catch (e) { toast('사진을 열 수 없어요'); return; }
+  inp.value = ''; openCrop();
+}
+function openCrop() {
+  const src = COVER_SRC || F.cover; if (!src) return;
+  openSheet(`<h3>대표 사진 위치 · 크기</h3><div class="crop" id="crop"><img id="cropimg" alt="" draggable="false"></div>
+    <div class="zoomrow"><span>−</span><input type="range" id="czoom" min="1" max="4" step="0.01" value="1" aria-label="확대"><span>＋</span></div>
+    <div style="font-size:12px;color:var(--sub);margin:8px 0 14px;text-align:center">사진을 끌어서 위치를 옮기고, 슬라이더·마우스 휠·두 손가락으로 확대/축소해요</div>
+    <div class="acts"><button class="btn ghost" onclick="closeSheet(true)">취소</button><button class="btn" style="flex:2" onclick="applyCrop()">적용</button></div>`);
+  const img = $('#cropimg'), box = $('#crop');
+  img.onload = () => {
+    const W = box.clientWidth, H = box.clientHeight, nw = img.naturalWidth, nh = img.naturalHeight, base = Math.max(W / nw, H / nh);
+    CV = { W, H, nw, nh, base, z: 1, x: (W - nw * base) / 2, y: (H - nh * base) / 2, img, ptr: new Map() };
+    cvDraw();
+  };
+  img.src = src;
+  const z = $('#czoom'); z.oninput = () => cvZoom(+z.value, CV.W / 2, CV.H / 2);
+  box.addEventListener('wheel', e => { e.preventDefault(); if (!CV) return; const r = box.getBoundingClientRect(); cvZoom(CV.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  box.addEventListener('pointerdown', e => { if (!CV) return; box.setPointerCapture(e.pointerId); CV.ptr.set(e.pointerId, [e.clientX, e.clientY]); });
+  box.addEventListener('pointermove', e => {
+    if (!CV || !CV.ptr.has(e.pointerId)) return;
+    const prev = [...CV.ptr.values()], old = CV.ptr.get(e.pointerId); CV.ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (prev.length === 1) { CV.x += e.clientX - old[0]; CV.y += e.clientY - old[1]; cvDraw(); }
+    else if (prev.length === 2) {
+      const cur = [...CV.ptr.values()], d0 = Math.hypot(prev[0][0] - prev[1][0], prev[0][1] - prev[1][1]), d1 = Math.hypot(cur[0][0] - cur[1][0], cur[0][1] - cur[1][1]);
+      const r = box.getBoundingClientRect(), mx = (cur[0][0] + cur[1][0]) / 2 - r.left, my = (cur[0][1] + cur[1][1]) / 2 - r.top;
+      if (d0 > 0) cvZoom(CV.z * d1 / d0, mx, my);
+    }
+  });
+  const up = e => { if (CV) CV.ptr.delete(e.pointerId); };
+  box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+}
+function cvZoom(nz, fx, fy) {
+  nz = Math.min(4, Math.max(1, nz)); const o = CV.base * CV.z, n = CV.base * nz;
+  CV.x = fx - (fx - CV.x) * n / o; CV.y = fy - (fy - CV.y) * n / o; CV.z = nz; cvDraw();
+}
+function cvDraw() {
+  const sc = CV.base * CV.z, w = CV.nw * sc, h = CV.nh * sc;
+  CV.x = Math.min(0, Math.max(CV.W - w, CV.x)); CV.y = Math.min(0, Math.max(CV.H - h, CV.y));
+  CV.img.style.width = w + 'px'; CV.img.style.height = h + 'px'; CV.img.style.transform = `translate(${CV.x}px,${CV.y}px)`;
+  const z = $('#czoom'); if (z && Math.abs(+z.value - CV.z) > .001) z.value = CV.z;
+}
+function applyCrop() {
+  if (!CV) return; const OW = 1200, OH = 900, f = OW / CV.W, sc = CV.base * CV.z;
+  const c = document.createElement('canvas'); c.width = OW; c.height = OH;
+  c.getContext('2d').drawImage(CV.img, CV.x * f, CV.y * f, CV.nw * sc * f, CV.nh * sc * f);
+  F.cover = c.toDataURL('image/jpeg', .82);
+  if (!COVER_SRC) COVER_SRC = F.cover;
+  const p = $('#pcover'); p.style.backgroundImage = `url(${F.cover})`; p.textContent = ''; $('#cadj').hidden = false;
+  CV = null; closeSheet(true);
+}
+
+/* --- 기간 달력 (lucianLabs UX/UI Prompt #030, MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#030) --- */
+const RC = { cur: null, start: null, end: null, hover: null, focusKey: null, grid: null, root: null };
+const RC_W = ['일', '월', '화', '수', '목', '금', '토'];
+const rcKey = d => d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate();
+const rcDate = k => new Date(Math.floor(k / 10000), Math.floor(k / 100) % 100, k % 100);
+const rcFromStr = s => { const [y, m, d] = s.split('-').map(Number); return rcKey(new Date(y, m - 1, d)); };
+const rcToStr = k => { const d = rcDate(k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const rcLabel = k => { const d = rcDate(k); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${RC_W[d.getDay()]})`; };
+const rcDays = (a, b) => Math.round((rcDate(b) - rcDate(a)) / 86400000);
+function rcFieldText() {
+  const a = rcFromStr(F.start_date), b = rcFromStr(F.end_date), da = rcDate(a), db = rcDate(b);
+  const n = rcDays(a, b);
+  $('#rngtxt').textContent = `${da.getFullYear()}.${da.getMonth() + 1}.${da.getDate()} (${RC_W[da.getDay()]}) ~ ${db.getFullYear() !== da.getFullYear() ? db.getFullYear() + '.' : ''}${db.getMonth() + 1}.${db.getDate()} (${RC_W[db.getDay()]})`;
+  $('#rngdur').textContent = n ? `${n}박 ${n + 1}일` : '당일';
+}
+function rcInit() {
+  const root = RC.root = $('#u030'); if (!root) return;
+  RC.start = rcFromStr(F.start_date); RC.end = rcFromStr(F.end_date); RC.hover = null; RC.focusKey = null; RC.grid = null;
+  const sd = rcDate(RC.start); RC.cur = { y: sd.getFullYear(), m: sd.getMonth() };
+  const view = root.querySelector('.u030-view');
+  view.addEventListener('click', e => { const b = e.target.closest('.u030-d'); if (b) rcPick(+b.dataset.k); });
+  view.addEventListener('pointerover', e => { const b = e.target.closest('.u030-d'); if (b && RC.start !== null && RC.end === null) { RC.hover = +b.dataset.k; rcPaint(); } });
+  view.addEventListener('pointerleave', () => { if (RC.hover !== null) { RC.hover = null; rcPaint(); } });
+  view.addEventListener('keydown', e => {
+    const b = e.target.closest('.u030-d'); if (!b) return;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!step) return;
+    e.preventDefault();
+    const from = rcDate(+b.dataset.k), d = new Date(from); d.setDate(d.getDate() + step);
+    RC.focusKey = rcKey(d);
+    if (RC.start !== null && RC.end === null) { RC.hover = RC.focusKey; rcPaint(); }
+    if (d.getMonth() !== RC.cur.m || d.getFullYear() !== RC.cur.y) { RC.cur = { y: d.getFullYear(), m: d.getMonth() }; rcBuild(d > from ? 1 : -1); }
+    const t = rcRoving(); if (t) t.focus();
+  });
+  root.querySelectorAll('.u030-nav button').forEach(b => b.addEventListener('click', () => {
+    const st = +b.dataset.step, d = new Date(RC.cur.y, RC.cur.m + st, 1); RC.cur = { y: d.getFullYear(), m: d.getMonth() }; rcBuild(st);
+  }));
+  rcBuild(0); rcSummary(); rcFieldText();
+}
+function rcBuild(dir) {
+  const root = RC.root, view = root.querySelector('.u030-view'), mEl = root.querySelector('.u030-m');
+  const rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const g = document.createElement('div'); g.className = 'u030-grid'; g.setAttribute('role', 'grid');
+  const first = new Date(RC.cur.y, RC.cur.m, 1).getDay(), n = new Date(RC.cur.y, RC.cur.m + 1, 0).getDate(), tk = rcKey(new Date());
+  for (let i = 0; i < 42; i++) {
+    const c = document.createElement('div'); c.className = 'u030-cell'; c.setAttribute('role', 'gridcell');
+    const d = i - first + 1;
+    if (d >= 1 && d <= n) {
+      const k = rcKey(new Date(RC.cur.y, RC.cur.m, d)), b = document.createElement('button');
+      b.type = 'button'; b.className = 'u030-d'; b.textContent = d; b.dataset.k = k; b.tabIndex = -1; b.setAttribute('aria-label', rcLabel(k));
+      if (k === tk) b.classList.add('today');
+      c.appendChild(b);
+    }
+    g.appendChild(c);
+  }
+  const old = RC.grid; RC.grid = g;
+  if (old && dir && !rm) {
+    g.style.transform = `translateX(${dir * 100}%)`; g.style.opacity = '0'; view.appendChild(g); void g.offsetWidth;
+    g.style.transform = 'none'; g.style.opacity = '1'; old.style.transform = `translateX(${-dir * 100}%)`; old.style.opacity = '0';
+    setTimeout(() => old.remove(), 460);
+  } else { if (old) old.remove(); view.appendChild(g); }
+  const s = mEl.lastElementChild, ns = document.createElement('span'); ns.textContent = `${RC.cur.y}년 ${RC.cur.m + 1}월`;
+  if (s && dir && !rm) {
+    ns.style.transform = `translateY(${dir * 100}%)`; ns.style.opacity = '0'; mEl.appendChild(ns); void ns.offsetWidth;
+    ns.style.transform = 'none'; ns.style.opacity = '1'; s.style.transform = `translateY(${-dir * 100}%)`; s.style.opacity = '0';
+    setTimeout(() => s.remove(), 460);
+  } else { mEl.innerHTML = ''; mEl.appendChild(ns); }
+  rcPaint(); rcRoving();
+}
+function rcPaint() {
+  let lo = RC.start, hi = RC.end !== null ? RC.end : (RC.start !== null && RC.hover !== null ? RC.hover : null);
+  if (lo !== null && hi !== null && hi < lo) { const t = lo; lo = hi; hi = t; }
+  [...RC.grid.children].forEach(c => {
+    const b = c.firstChild, k = b ? +b.dataset.k : null;
+    c.classList.toggle('s', k !== null && k === (hi === null ? RC.start : lo));
+    c.classList.toggle('e', k !== null && hi !== null && k === hi);
+    c.classList.toggle('in', k !== null && hi !== null && k >= lo && k <= hi);
+    if (b) b.setAttribute('aria-selected', String(k === RC.start || k === RC.end));
+  });
+}
+function rcRoving() {
+  const btns = [...RC.grid.querySelectorAll('.u030-d')];
+  const t = btns.find(b => +b.dataset.k === RC.focusKey) || btns.find(b => +b.dataset.k === RC.start) || btns[0];
+  btns.forEach(b => { b.tabIndex = b === t ? 0 : -1; }); return t;
+}
+function rcSummary() {
+  const r = RC.root, a = r.querySelector('.u030-a'), b = r.querySelector('.u030-b'), pills = r.querySelectorAll('.u030-pill'), sum = r.querySelector('.u030-sum');
+  a.textContent = RC.start ? rcLabel(RC.start) : '날짜 선택'; a.classList.toggle('ph', !RC.start);
+  b.textContent = RC.end ? rcLabel(RC.end) : '날짜 선택'; b.classList.toggle('ph', !RC.end);
+  pills[0].classList.toggle('on', !RC.start || !!RC.end); pills[1].classList.toggle('on', !!RC.start && !RC.end);
+  if (RC.start && RC.end) { const n = rcDays(RC.start, RC.end); sum.innerHTML = n ? `<b>${n}박 ${n + 1}일</b>` : '<b>당일</b>'; }
+  else sum.textContent = '종료일을 골라 주세요 (하루면 같은 날 한 번 더)';
+  r.querySelector('.u030-ok').setAttribute('aria-disabled', String(!(RC.start && RC.end)));
+}
+function rcPick(k) {
+  if (RC.start === null || RC.end !== null) { RC.start = k; RC.end = null; }
+  else if (k < RC.start) { RC.end = RC.start; RC.start = k; }
+  else RC.end = k;
+  RC.hover = null; RC.focusKey = k; rcPaint(); rcSummary(); rcRoving();
+  if (RC.start !== null && RC.end !== null) { F.start_date = rcToStr(RC.start); F.end_date = rcToStr(RC.end); rcFieldText(); }
+}
+function rcToggle() { const p = $('#u030'); p.hidden = !p.hidden; $('#rngbtn').classList.toggle('open', !p.hidden); }
+function rcDone() { if (RC.start === null || RC.end === null) return; rcToggle(); }
 async function addPhotos(inp) { for (const f of [...inp.files]) { if (F.photos.length >= 9) { toast('최대 9장까지예요'); break; } F.photos.push(await compress(f, 1000, .72)); } inp.value = ''; drawPhotos(); }
 function drawPhotos() { $('#pphotos').innerHTML = F.photos.map((p, i) => `<div class="ph"><img src="${p}" alt=""><button onclick="F.photos.splice(${i},1);drawPhotos()">×</button></div>`).join(''); }
 async function saveTrip() {

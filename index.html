@@ -430,8 +430,8 @@ function joinView() {
   app.innerHTML = `${demoBar()}<div class="center"><div class="logo">👋</div><h1>우리 가족을 골라 주세요</h1><p>한 번만 고르면 이 기기에서는 계속 기억해요.</p>
     <div class="box" style="padding:6px 14px">${J.fams.map(f => `<div class="fl" style="cursor:pointer" onclick="joinPick('${f.id}')"><div class="av">${esc(f.name[0])}</div><div class="nm"><b>${esc(f.name)}</b></div><span>›</span></div>`).join('') || '<p style="color:var(--sub)">아직 등록된 가족이 없어요</p>'}</div>
     <label class="f"><span>명단에 없다면 성인 이름</span><input id="jnew" class="in" placeholder="예: 정병근"></label>
-    <div class="f" style="margin-bottom:18px"><span style="display:block;font-size:13px;color:var(--sub);font-weight:600;margin-bottom:6px">아이</span><div id="gkids"></div>
-      <button class="btn sm ghost" style="margin-top:2px" onclick="G.kids.push({name:'',gender:'M',year:''});drawKids()">+ 아이 추가</button></div>
+    <div class="f" style="margin-bottom:18px"><span style="display:block;font-size:13px;color:var(--sub);font-weight:600;margin-bottom:6px">슈팅 주니어</span><div id="gkids"></div>
+      <button class="btn sm ghost" style="margin-top:2px" onclick="G.kids.push({name:'',gender:'M',year:''});drawKids()">+ 슈팅 주니어 추가</button></div>
     <button class="btn block" onclick="joinPick(null)">새 가족으로 등록하고 시작</button>
     <button class="btn block ghost" style="margin-top:10px" onclick="J={fams:null,code:''};render()">‹ 코드 다시 입력</button>
   </div>`;
@@ -843,7 +843,7 @@ async function familiesView() {
   <main>
     <div class="sec"><h2>${S.families.length}가족<span>${S.families.reduce((a, f) => a + headcount(f), 0)}명</span></h2><button class="btn sm" onclick="openFam()">+ 가족 추가</button></div>
     <div class="fgrid">${S.families.map(f => `<div class="item" onclick="openFam('${f.id}')"><div class="av">${esc(f.name[0] || '?')}</div>
-      <div class="mid"><b>${esc(famName(f.id))} ${f.id === me ? '<span class="badge mine">우리</span>' : ''}</b><small>${esc(kidsOf(f).map(kidLabel).join(', ') || '아이 없음')}</small></div>
+      <div class="mid"><b>${esc(famName(f.id))} ${f.id === me ? '<span class="badge mine">우리</span>' : ''}</b><small>${esc(kidsOf(f).map(kidLabel).join(', ') || '슈팅 주니어 없음')}</small></div>
       <small style="color:var(--sub)">${headcount(f)}명</small></div>`).join('')}</div>
     <div class="box" style="margin-top:20px"><b>모임 접속 코드</b><p style="color:var(--sub);font-size:13px;margin:4px 0 10px">단톡방에 주소와 코드를 함께 알려 주세요. 새 폰·새 브라우저에서는 코드를 한 번 입력하면 돼요.</p>
       <div id="invite" style="font-size:13px;word-break:break-all;background:var(--bg);border-radius:10px;padding:10px;line-height:1.7">불러오는 중…</div>
@@ -864,8 +864,8 @@ function openFam(id) {
   G = f ? { ...f, kids: kidsOf(f).map(k => ({ ...k })) } : { id: uid(), name: '', adults: '', kids: [], account: '' }; G._new = !f;
   openSheet(`<h3>${f ? '가족 정보' : '가족 추가'}</h3>
     <label class="f"><span>성인 이름</span><input class="in" value="${esc(G.adults)}" oninput="G.adults=this.value" placeholder="예: 정병근"></label>
-    <div class="f" style="margin-bottom:18px"><span style="display:block;font-size:13px;color:var(--sub);font-weight:600;margin-bottom:6px">아이</span><div id="gkids"></div>
-      <button class="btn sm ghost" style="margin-top:2px" onclick="G.kids.push({name:'',gender:'M',year:''});drawKids()">+ 아이 추가</button></div>
+    <div class="f" style="margin-bottom:18px"><span style="display:block;font-size:13px;color:var(--sub);font-weight:600;margin-bottom:6px">슈팅 주니어</span><div id="gkids"></div>
+      <button class="btn sm ghost" style="margin-top:2px" onclick="G.kids.push({name:'',gender:'M',year:''});drawKids()">+ 슈팅 주니어 추가</button></div>
     <label class="f"><span>정산 받을 계좌 (선택)</span><input class="in" value="${esc(G.account)}" oninput="G.account=this.value" placeholder="예: 카카오뱅크 3333-00-0000000 김철수"></label>
     <div class="acts">${f ? `<button class="btn danger" onclick="delFam()">삭제</button>` : ''}<button class="btn" style="flex:2" onclick="saveFam()">저장</button></div>`);
   drawKids();

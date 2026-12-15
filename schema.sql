@@ -144,3 +144,9 @@ grant execute on function is_member() to authenticated;
 
 -- 숙소 카드 (여행마다 여러 곳)
 alter table trips add column if not exists lodgings jsonb not null default '[]'::jsonb;
+
+-- 가족이 삭제돼 family_id가 비어도, 접속 코드로 들어온 기기(profiles 행 존재)는 계속 멤버로 인정
+create or replace function public.is_member() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where user_id = auth.uid())
+$$;

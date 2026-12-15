@@ -237,6 +237,8 @@ textarea.in{min-height:80px;resize:vertical}
 .lg details{margin-top:12px;background:var(--bg);border-radius:10px;padding:10px 12px}
 .lg summary{font-size:13.5px;font-weight:700;cursor:pointer;color:var(--ink)}
 .lg details .ln{margin-top:8px}
+.drag{outline:2.5px dashed var(--g);outline-offset:-3px;background-color:var(--g2)!important}
+.prev-cover{text-align:center;line-height:1.5}
 </style>
 </head>
 <body>
@@ -282,7 +284,7 @@ function ask(msg) {
     document.body.appendChild(d);
   });
 }
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); }
+function toast(m) { const rls = /row-level security/i.test(m || ''); if (rls) m = '접속 정보가 풀렸어요. 페이지를 새로고침한 뒤 접속 코드로 다시 들어와 주세요'; const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), rls ? 5000 : 1800); }
 function copy(text) {
   (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('복사했어요')).catch(() => {
     const a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select();
@@ -628,7 +630,7 @@ function tripForm(t) {
       <div class="fl"><div class="nm"><b id="fcount"></b></div><button class="link" onclick="famAll(true)">전체 선택</button><button class="link" style="margin-left:10px" onclick="famAll(false)">전체 해제</button></div>
       <div id="fpick"></div>
     </div>
-    <div class="f" style="margin-bottom:16px"><span>대표 사진 (썸네일)</span><div class="prev-cover" id="pcover" style="${F.cover ? `background-image:url(${F.cover})` : ''}" onclick="$('#fcover').click()">${F.cover ? '' : '눌러서 사진 선택'}</div>
+    <div class="f" style="margin-bottom:16px"><span>대표 사진 (썸네일)</span><div class="prev-cover" id="pcover" style="${F.cover ? `background-image:url(${F.cover})` : ''}" onclick="$('#fcover').click()">${F.cover ? '' : '눌러서 선택하거나<br>사진을 끌어다 놓으세요'}</div>
       <input type="file" id="fcover" accept="image/*" hidden onchange="setCover(this)">
       <button type="button" class="btn sm ghost" style="margin-top:2px" id="cadj" ${F.cover ? '' : 'hidden'} onclick="openCrop()">위치 · 크기 조정</button></div>
     <label class="f"><span>추가 사진 (최대 9장)</span><div class="photos" id="pphotos"></div>
@@ -640,6 +642,7 @@ function tripForm(t) {
     ${t ? `<button class="btn block danger" style="margin-top:10px" onclick="delTrip()">여행 삭제</button>` : ''}
   </main>`;
   drawFamPick(); drawPhotos(); rcInit();
+  dropZone($('#pcover'), fs => coverFromFile(fs[0])); dropZone($('#pphotos').parentNode, fs => addPhotoFiles(fs));
 }
 function drawFamPick() {
   const on = new Map(F.families.map(x => [x.fid, x.n]));
@@ -654,10 +657,16 @@ function famAll(on) { F.families = on ? S.families.map(f => ({ fid: f.id, n: hea
 function famN(fid, d) { const x = F.families.find(x => x.fid === fid); x.n = Math.max(1, x.n + d); drawFamPick(); }
 /* --- 대표 사진 자르기: 4:3 틀 안에서 드래그로 위치, 슬라이더·휠·두 손가락으로 확대/축소 --- */
 let COVER_SRC = null, CV = null;
-async function setCover(inp) {
-  const f = inp.files[0]; if (!f) return;
+async function setCover(inp) { const f = inp.files[0]; inp.value = ''; if (f) coverFromFile(f); }
+async function coverFromFile(f) {
   try { COVER_SRC = await compress(f, 2000, .9); } catch (e) { toast('사진을 열 수 없어요'); return; }
-  inp.value = ''; openCrop();
+  openCrop();
+}
+function dropZone(el, onFiles) {
+  if (!el) return;
+  ['dragenter', 'dragover'].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.remove('drag'); }));
+  el.addEventListener('drop', e => { const fs = [...(e.dataTransfer ? e.dataTransfer.files : [])].filter(f => f.type.startsWith('image/')); fs.length ? onFiles(fs) : toast('사진 파일을 놓아 주세요'); });
 }
 function openCrop() {
   const src = COVER_SRC || F.cover; if (!src) return;
@@ -811,7 +820,8 @@ function rcPick(k) {
 }
 function rcToggle() { const p = $('#u030'); p.hidden = !p.hidden; $('#rngbtn').classList.toggle('open', !p.hidden); }
 function rcDone() { if (RC.start === null || RC.end === null) return; rcToggle(); }
-async function addPhotos(inp) { for (const f of [...inp.files]) { if (F.photos.length >= 9) { toast('최대 9장까지예요'); break; } F.photos.push(await compress(f, 1000, .72)); } inp.value = ''; drawPhotos(); }
+async function addPhotos(inp) { const fs = [...inp.files]; inp.value = ''; return addPhotoFiles(fs); }
+async function addPhotoFiles(fs) { for (const f of fs) { if (F.photos.length >= 9) { toast('최대 9장까지예요'); break; } F.photos.push(await compress(f, 1000, .72)); } drawPhotos(); }
 function drawPhotos() { $('#pphotos').innerHTML = F.photos.map((p, i) => `<div class="ph"><img src="${p}" alt=""><button onclick="F.photos.splice(${i},1);drawPhotos()">×</button></div>`).join(''); }
 async function saveTrip() {
   if (!F.title.trim()) return toast('여행 이름을 입력해 주세요');
@@ -943,6 +953,7 @@ async function saveFam() {
     S.families.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko')); G = null; render(); } catch (e) { toast('저장 실패: ' + e.message); }
 }
 async function delFam() {
+  if (G.id === myFam()) return toast('지금 접속 중인 우리 가족은 삭제할 수 없어요. 이름이나 정보는 수정할 수 있어요');
   const used = S.trips.some(t => (t.families || []).some(x => x.fid === G.id));
   if (!(await ask(used ? `${famName(G.id)}은(는) 여행 기록에 들어 있어요. 삭제하면 기록에 '(삭제된 가족)'으로 보여요. 그래도 삭제할까요?` : `${famName(G.id)}을(를) 삭제할까요?`))) return;
   try { await db.del('families', G.id); S.families = S.families.filter(x => x.id !== G.id); G = null; render(); } catch (e) { toast('삭제 실패: ' + e.message); }

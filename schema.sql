@@ -70,39 +70,74 @@ create policy "members all expenses" on expenses for all to authenticated using 
 create policy "read own or members profiles" on profiles for select to authenticated using (user_id = auth.uid() or is_member());
 create policy "members read config" on app_config for select to authenticated using (is_member());
 
--- 초대 코드가 맞으면 가족 명단을 보여 줌 (가입 전용)
-create or replace function invite_families(code text)
-returns table (id uuid, name text)
+-- ===== 모임 접속 코드 로그인 (익명 로그인 + 코드 확인) =====
+-- 틀린 코드 시도 기록 (API로는 접근 불가: RLS만 켜고 정책은 없음)
+create table if not exists code_attempts (
+  user_id uuid,
+  at timestamptz not null default now()
+);
+alter table code_attempts enable row level security;
+
+-- 공백·대소문자 무시하고 비교하기 위한 정리 함수
+create or replace function norm_code(t text) returns text
+language sql immutable set search_path = public as $$
+  select regexp_replace(lower(coalesce(t, '')), '\s+', '', 'g')
+$$;
+
+-- 접속 코드 확인: ok / wrong / too_many (10분에 10번, 전체 200번 넘게 틀리면 잠시 막음)
+create or replace function _check_code(code text) returns text
 language plpgsql security definer set search_path = public as $$
+declare mine int; total int;
 begin
-  if not exists (select 1 from app_config where key = 'invite_code' and value = code) then
-    raise exception '초대 코드가 올바르지 않아요';
+  delete from code_attempts where at < now() - interval '1 day';
+  select count(*) into mine from code_attempts where user_id = auth.uid() and at > now() - interval '10 minutes';
+  select count(*) into total from code_attempts where at > now() - interval '10 minutes';
+  if mine >= 10 or total >= 200 then return 'too_many'; end if;
+  if norm_code(code) <> '' and exists (select 1 from app_config where key = 'invite_code' and norm_code(value) = norm_code(code)) then
+    return 'ok';
   end if;
-  return query select f.id, f.name from families f order by f.name;
+  insert into code_attempts(user_id) values (auth.uid());
+  return 'wrong';
 end $$;
 
--- 초대 코드 확인 후 내 구글 계정을 가족에 연결 (fid가 없으면 새 가족 생성)
-create or replace function join_group(code text, fid uuid, new_name text default null, new_adults text default null)
-returns uuid
+-- 코드가 맞으면 가족 명단을 돌려줌 (가입 전용)
+create or replace function invite_families(code text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare f uuid := fid;
+declare r text;
 begin
   if auth.uid() is null then raise exception '로그인이 필요해요'; end if;
-  if not exists (select 1 from app_config where key = 'invite_code' and value = code) then
-    raise exception '초대 코드가 올바르지 않아요';
+  r := _check_code(code);
+  if r <> 'ok' then return jsonb_build_object('ok', false, 'error', r); end if;
+  return jsonb_build_object('ok', true, 'families',
+    coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name) order by f.name) from families f), '[]'::jsonb));
+end $$;
+
+-- 코드 확인 후 이 기기를 가족에 연결 (fid가 없으면 새 가족 생성)
+create or replace function join_group(code text, fid uuid, new_name text default null, new_adults text default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare f uuid := fid; r text;
+begin
+  if auth.uid() is null then raise exception '로그인이 필요해요'; end if;
+  r := _check_code(code);
+  if r <> 'ok' then return jsonb_build_object('ok', false, 'error', r); end if;
+  if f is not null and not exists (select 1 from families where id = f) then
+    return jsonb_build_object('ok', false, 'error', 'family');
   end if;
   if f is null then
     insert into families (name, adults) values (coalesce(nullif(trim(new_name), ''), '새 가족'), coalesce(new_adults, '')) returning id into f;
   end if;
-  insert into profiles (user_id, family_id, email) values (auth.uid(), f, auth.jwt() ->> 'email')
+  insert into profiles (user_id, family_id, email) values (auth.uid(), f, null)
     on conflict (user_id) do update set family_id = excluded.family_id;
-  return f;
+  return jsonb_build_object('ok', true, 'family_id', f);
 end $$;
 
 -- 로그인하지 않은 사람(anon)은 함수를 호출하지 못하게 막기
 revoke execute on function invite_families(text) from public, anon;
 revoke execute on function join_group(text, uuid, text, text) from public, anon;
+revoke execute on function _check_code(text) from public, anon, authenticated;
+revoke execute on function norm_code(text) from public, anon;
 revoke execute on function is_member() from public, anon;
 grant execute on function invite_families(text) to authenticated;
 grant execute on function join_group(text, uuid, text, text) to authenticated;
+grant execute on function norm_code(text) to authenticated;
 grant execute on function is_member() to authenticated;

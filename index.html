@@ -226,7 +226,7 @@ function compress(file, max = 1200, q = .78) {
 }
 
 /* ===== 상태 & 데이터 ===== */
-const S = { user: null, profile: null, families: [], trips: [], expenses: [], invite: '' };
+const S = { user: null, profile: null, families: [], trips: [], expenses: [] };
 let sb = null;
 const db = {
   async all(t) {
@@ -310,8 +310,7 @@ function activeTrip() {
 function render() {
   closeSheet(true);
   const p = location.hash.slice(1).split('/').filter(Boolean);
-  if (!S.user) return loginView();
-  if (!myFam()) return joinView();
+  if (!S.user || !myFam()) return J.fams ? joinView() : loginView();
   if (!p.length) { const a = activeTrip(); if (a) { location.replace('#/trip/' + a.id); return; } return homeView(); }
   if (p[0] === 'home') return homeView();
   if (p[0] === 'families') return familiesView();
@@ -324,39 +323,50 @@ const demoBar = () => DEMO ? '<div class="demo">데모 모드 · 이 기기에�
 const topBar = (title, right = '') => `${demoBar()}<div class="top"><h1>${title}</h1><div style="display:flex;gap:6px">${right}</div></div>`;
 
 /* ===== 로그인 / 가입 ===== */
+let J = { fams: null, code: '' };
+let PRE = '';
 function loginView() {
-  app.innerHTML = `${demoBar()}<div class="center"><div class="logo">🏕️</div><h1>슈버지 여행 기록</h1><p>우리 모임의 여행과 정산을 한곳에</p>
-    <button class="btn block gbtn" onclick="signIn()"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Google로 로그인</button>
-  </div>`;
+  app.innerHTML = `${demoBar()}<div class="center"><div class="logo">🏕️</div><h1>슈버지 여행 기록</h1><p>모임 접속 코드를 입력해 주세요.<br>한 번 들어온 기기에서는 다시 입력하지 않아도 돼요.</p>
+    <label class="f"><input id="jcode" class="in" value="${esc(PRE)}" placeholder="모임 접속 코드" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" onkeydown="if(event.key==='Enter'&&!event.isComposing)enterCode()"></label>
+    <button class="btn block" id="jgo" onclick="enterCode()">들어가기</button>
+    ${DEMO ? '<p style="margin-top:14px;font-size:13px">데모에서는 아무 코드나 입력해도 돼요.</p>' : ''}</div>`;
+  setTimeout(() => { const el = $('#jcode'); if (el && !el.value) el.focus(); }, 100);
 }
-async function signIn() {
-  if (DEMO) { S.user = { id: 'demo', email: 'demo@example.com' }; return render(); }
-  await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+async function enterCode() {
+  const code = ($('#jcode').value || '').normalize('NFC').trim();
+  if (!code) return toast('접속 코드를 입력해 주세요');
+  const btn = $('#jgo'); btn.disabled = true; btn.textContent = '확인 중…';
+  try {
+    if (DEMO) { J.fams = S.families.map(f => ({ id: f.id, name: f.name })); S.user = { id: 'demo' }; }
+    else {
+      if (!S.user) {
+        const { data, error } = await sb.auth.signInAnonymously();
+        if (error) throw new Error(/anonymous/i.test(error.message) ? 'ANON_OFF' : error.message);
+        S.user = data.user;
+      }
+      const { data, error } = await sb.rpc('invite_families', { code }); if (error) throw error;
+      if (!data.ok) throw new Error(data.error === 'too_many' ? '시도가 너무 많아요. 10분 뒤에 다시 해 주세요' : '접속 코드가 맞지 않아요');
+      J.fams = data.families;
+    }
+    J.code = code; render();
+  } catch (e) {
+    const b = $('#jgo'); if (b) { b.disabled = false; b.textContent = '들어가기'; }
+    toast(e.message === 'ANON_OFF' ? '관리자 설정이 필요해요 (Supabase 익명 로그인 켜기)' : (e.message || '확인하지 못했어요'));
+  }
 }
 async function signOut() {
-  if (!(await ask('로그아웃할까요?'))) return;
+  if (!(await ask('이 기기에서 접속을 해제할까요? 다시 들어오려면 접속 코드가 필요해요.'))) return;
+  J = { fams: null, code: '' };
   if (DEMO) { LS.set('profile', null); S.profile = null; S.user = null; return render(); }
   await sb.auth.signOut(); location.href = location.pathname;
 }
-let J = { fams: null };
 function joinView() {
-  const code = LS.get('invite', '') || (DEMO ? 'DEMO' : '');
-  app.innerHTML = `${demoBar()}<div class="center"><div class="logo">👋</div><h1>처음 오셨네요</h1><p>초대 코드를 확인하고 우리 가족을 골라 주세요. 한 번만 하면 돼요.</p>
-    ${!J.fams ? `<label class="f"><span>초대 코드</span><input id="jcode" class="in" value="${esc(code)}" placeholder="초대 링크로 들어오면 자동 입력돼요"></label>
-      <button class="btn block" onclick="joinCheck()">확인</button>`
-    : `<div class="box" style="padding:6px 14px">${J.fams.map(f => `<div class="fl" style="cursor:pointer" onclick="joinPick('${f.id}')"><div class="av">${esc(f.name[0])}</div><div class="nm"><b>${esc(f.name)}</b></div><span>›</span></div>`).join('') || '<p style="color:var(--sub)">아직 등록된 가족이 없어요</p>'}</div>
-      <label class="f"><span>명단에 없다면 성인 이름을 적어 주세요 (쉼표로 구분)</span><input id="jnew" class="in" placeholder="예: 김철수, 이영희"></label>
-      <button class="btn block ghost" onclick="joinPick(null)">새 가족으로 등록하고 시작</button>`}
+  app.innerHTML = `${demoBar()}<div class="center"><div class="logo">👋</div><h1>우리 가족을 골라 주세요</h1><p>한 번만 고르면 이 기기에서는 계속 기억해요.</p>
+    <div class="box" style="padding:6px 14px">${J.fams.map(f => `<div class="fl" style="cursor:pointer" onclick="joinPick('${f.id}')"><div class="av">${esc(f.name[0])}</div><div class="nm"><b>${esc(f.name)}</b></div><span>›</span></div>`).join('') || '<p style="color:var(--sub)">아직 등록된 가족이 없어요</p>'}</div>
+    <label class="f"><span>명단에 없다면 성인 이름을 적어 주세요 (쉼표로 구분)</span><input id="jnew" class="in" placeholder="예: 김철수, 이영희"></label>
+    <button class="btn block" onclick="joinPick(null)">새 가족으로 등록하고 시작</button>
+    <button class="btn block ghost" style="margin-top:10px" onclick="J={fams:null,code:''};render()">‹ 코드 다시 입력</button>
   </div>`;
-}
-async function joinCheck() {
-  const code = $('#jcode').value.trim(); if (!code) return toast('초대 코드를 입력해 주세요');
-  LS.set('invite', code);
-  try {
-    if (DEMO) J.fams = S.families.map(f => ({ id: f.id, name: f.name }));
-    else { const { data, error } = await sb.rpc('invite_families', { code }); if (error) throw error; J.fams = data; }
-    joinView();
-  } catch (e) { toast(e.message || '초대 코드를 확인해 주세요'); }
 }
 async function joinPick(fid) {
   const adults = fid ? [] : splitNames(($('#jnew') || {}).value);
@@ -367,10 +377,12 @@ async function joinPick(fid) {
       if (!fid) { const f = { id: uid(), name: newName, adults: adults.join(', '), kids: [], account: '' }; await db.save('families', f); fid = f.id; }
       S.profile = { user_id: 'demo', family_id: fid }; LS.set('profile', S.profile);
     } else {
-      const { error } = await sb.rpc('join_group', { code: LS.get('invite', ''), fid, new_name: newName, new_adults: adults.join(', ') }); if (error) throw error;
-      const { data } = await sb.from('profiles').select('*').eq('user_id', S.user.id).maybeSingle(); S.profile = data;
+      const { data, error } = await sb.rpc('join_group', { code: J.code, fid, new_name: newName, new_adults: adults.join(', ') }); if (error) throw error;
+      if (!data.ok) throw new Error(data.error === 'family' ? '삭제된 가족이에요. 다시 골라 주세요' : data.error === 'too_many' ? '시도가 너무 많아요. 잠시 뒤에 다시 해 주세요' : '접속 코드가 맞지 않아요');
+      const { data: pr } = await sb.from('profiles').select('*').eq('user_id', S.user.id).maybeSingle(); S.profile = pr;
     }
-    await loadAll(); toast(`${famName(myFam())}으로 시작해요`); location.hash = ''; render();
+    J = { fams: null, code: '' };
+    await loadAll(); toast(`${famName(myFam())} 가족으로 시작해요`); location.hash = ''; render();
   } catch (e) { toast(e.message || '가입에 실패했어요'); }
 }
 
@@ -589,16 +601,16 @@ async function familiesView() {
     <div class="fgrid">${S.families.map(f => `<div class="item" onclick="openFam('${f.id}')"><div class="av">${esc(f.name[0] || '?')}</div>
       <div class="mid"><b>${esc(famName(f.id))} ${f.id === me ? '<span class="badge mine">우리</span>' : ''}</b><small>${esc(kidsOf(f).map(kidLabel).join(', ') || '아이 없음')}</small></div>
       <small style="color:var(--sub)">${headcount(f)}명</small></div>`).join('')}</div>
-    <div class="box" style="margin-top:20px"><b>초대 링크</b><p style="color:var(--sub);font-size:13px;margin:4px 0 10px">단톡방에 이 링크를 올리면 구글 로그인 후 가족만 고르면 바로 시작해요.</p>
-      <div id="invite" style="font-size:13px;word-break:break-all;background:var(--bg);border-radius:10px;padding:10px">불러오는 중…</div>
-      <button class="btn sm" style="margin-top:8px" onclick="copy(S.inviteLink)">링크 복사</button></div>
-    <button class="btn block ghost" onclick="signOut()">로그아웃 ${S.user && S.user.email ? '(' + esc(S.user.email) + ')' : ''}</button>
+    <div class="box" style="margin-top:20px"><b>모임 접속 코드</b><p style="color:var(--sub);font-size:13px;margin:4px 0 10px">단톡방에 주소와 코드를 함께 알려 주세요. 새 폰·새 브라우저에서는 코드를 한 번 입력하면 돼요.</p>
+      <div id="invite" style="font-size:13px;word-break:break-all;background:var(--bg);border-radius:10px;padding:10px;line-height:1.7">불러오는 중…</div>
+      <div class="acts"><button class="btn sm ghost" onclick="copy(S.siteUrl)">주소 복사</button><button class="btn sm" onclick="copy(S.inviteCode)">코드 복사</button></div></div>
+    <button class="btn block ghost" onclick="signOut()">이 기기에서 접속 해제</button>
   </main>`;
   try {
-    let code = 'DEMO';
+    let code = '데모';
     if (!DEMO) { const { data } = await sb.from('app_config').select('value').eq('key', 'invite_code').maybeSingle(); code = data ? data.value : '(코드 없음)'; }
-    S.inviteLink = location.origin + location.pathname + '?invite=' + encodeURIComponent(code);
-    const el = $('#invite'); if (el) el.textContent = S.inviteLink;
+    S.siteUrl = location.origin + location.pathname; S.inviteCode = code;
+    const el = $('#invite'); if (el) el.innerHTML = `주소 · ${esc(S.siteUrl)}<br>코드 · <b>${esc(code)}</b>`;
   } catch (e) {}
 }
 let G = null;
@@ -666,7 +678,7 @@ function seedDemo() {
 
 /* ===== 시작 ===== */
 async function boot() {
-  const inv = new URLSearchParams(location.search).get('invite'); if (inv) LS.set('invite', inv);
+  { const q = new URLSearchParams(location.search); PRE = q.get('invite') || q.get('code') || ''; }
   try {
     if (DEMO) { seedDemo(); S.profile = LS.get('profile', null); if (S.profile) S.user = { id: 'demo', email: 'demo@example.com' }; await loadAll(); }
     else {

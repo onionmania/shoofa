@@ -251,6 +251,7 @@ textarea.in{min-height:80px;resize:vertical}
 .kb.pop{animation:kbpop .3s cubic-bezier(.34,1.45,.64,1) backwards}
 @keyframes kbpop{from{transform:scale(.55);opacity:0}}
 @media (prefers-reduced-motion:reduce){.kb.pop{animation:none}}
+.ibtn.ic{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
@@ -493,7 +494,7 @@ function card(t) {
 }
 function homeView() {
   const trips = [...S.trips].sort((a, b) => b.start_date.localeCompare(a.start_date) || b.end_date.localeCompare(a.end_date) || (b.title || '').localeCompare(a.title || '', 'ko'));
-  app.innerHTML = `${topBar('🏕️ 슈버지 여행 기록', `<a class="ibtn" href="#/families">가족 명단</a>`)}
+  app.innerHTML = `${topBar('🏕️ 슈버지 여행 기록', `<a class="ibtn ic" href="#/families"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg>가족 명단</a>`)}
   <main>
     <div class="sec"><h2>우리의 여행<span>${trips.length}</span></h2><a class="btn sm" href="#/trip/new">+ 여행 추가</a></div>
     <div class="grid">${trips.map(card).join('') || '<div class="empty">첫 여행을 추가해 보세요</div>'}</div>

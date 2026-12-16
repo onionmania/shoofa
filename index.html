@@ -297,6 +297,11 @@ body.dging{cursor:grabbing;-webkit-user-select:none;user-select:none}
 .tpc.on{border-color:var(--ink);background:var(--ink);color:#fff}.tpc.on small{color:#ddd}
 .tpc.clr{color:var(--sub);font-size:13.5px}.tpc.done{background:var(--g);color:#fff}
 .tprow.m .tpc::before{content:":";opacity:.4;margin-right:1px}.tprow.m .tpc{flex-direction:row}
+.tprow.h .tpc{background:#e6f1fc;color:#1d4f86}.tprow.h .tpc.on{background:#2f6fb5;color:#fff;border-color:#2f6fb5}
+.tprow.m .tpc{background:#fff0e0;color:#a4531a}.tprow.m .tpc.on{background:#e0782c;color:#fff;border-color:#e0782c}
+.tprow.m .tpc::before{opacity:.55}
+.tprow.h::before,.tprow.m::before{grid-column:1/-1;font-size:11.5px;font-weight:800;letter-spacing:.02em}
+.tprow.h::before{content:"시";color:#2f6fb5}.tprow.m::before{content:"분";color:#e0782c}
 </style>
 </head>
 <body>
@@ -619,6 +624,7 @@ const SCATS = [['🏠', '숙소'], ['🍚', '식사'], ['🎡', '놀이'], ['�
 const scCls = ic => 'c' + Math.max(0, SCATS.findIndex(x => x[0] === ic));
 const dowK = s => '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()];
 function tripDates(t) { const a = []; for (let d = t.start_date; d <= t.end_date && a.length < 60; d = addDays(d, 1)) a.push(d); return a; }
+const noteOf = x => [x.note, x.rooms, x.booking].filter(Boolean).join('\n');
 const isStay = x => x.icon === '🏠';
 const scMap = x => /^https?:\/\//i.test(x.url || '') ? x.url : (isStay(x) ? 'https://map.naver.com/p/search/' + encodeURIComponent(x.title || '') : '');
 const nightsOf = x => x.out ? Math.round((new Date(x.out) - new Date(x.date)) / 86400000) : 0;
@@ -633,8 +639,7 @@ function scheduleSec(t) {
       <div class="tl"><div class="tempty" ${list.length ? 'hidden' : ''}>아직 일정이 없어요 🌱</div>${list.map((x, i) => { const stay = !x.auto && isStay(x), map = x.auto ? '' : scMap(x); return `<div class="ti ${i === list.length - 1 ? 'last' : ''} ${x.auto ? 'auto' : ''}" data-id="${x.auto ? '' : x.id}" onclick="if(window._nc)return;openSched('${t.id}','${x.auto ? x.sid : x.id}')">
         <i class="dot ${x.auto ? 'ca' : scCls(x.icon)}" ${x.auto ? '' : `onpointerdown="dgStart(event,'${t.id}')" title="잡고 끌어서 순서 바꾸기"`}>${esc(x.icon)}</i>
         <div class="tc"><div class="tt">${x.time ? `<span class="tmk">${esc(x.time)}</span>` : ''}${stay ? '<span class="stg">숙소</span>' : ''}<b>${esc(x.title)}</b>${stay && nightsOf(x) ? `<span class="tnn">${nightsOf(x)}박</span>` : ''}</div>
-          ${x.note ? `<div class="tn">${esc(x.note)}</div>` : ''}${stay && x.rooms ? `<div class="tn"><b style="font-weight:700">객실 · 배정</b>\n${esc(x.rooms)}</div>` : ''}
-          ${stay && x.booking ? `<details onclick="event.stopPropagation()" class="tbk"><summary>예약 · 출입 정보</summary><div class="tn">${esc(x.booking)}</div></details>` : ''}
+          ${noteOf(x) ? `<div class="tn">${esc(noteOf(x))}</div>` : ''}
           ${map ? `<a class="tmap" href="${esc(map)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 ${/^https?:\/\//i.test(x.url || '') ? '지도 열기' : '네이버지도에서 검색'}</a>` : ''}</div></div>`; }).join('')}</div></div>`;
   }).join('');
   return `<div class="sec" style="margin-top:0"><h2>일정<span>${(t.schedule || []).length}개</span></h2></div><div class="dghint">왼쪽 아이콘을 잡고 끌면 순서와 날짜를 바꿀 수 있어요</div><div class="box tlbox">${body}</div><div style="height:14px"></div>`;
@@ -720,8 +725,7 @@ function tpDraw() {
   const el = $('#tp'); if (!el) return;
   const v = SC.time, h12 = v ? (+v.split(':')[0]) % 12 || 12 : null, mm = v ? +v.split(':')[1] : null, pm = SC._ap === 'pm';
   const chip = (on, fn, label, cls = '') => `<button type="button" class="tpc ${cls} ${on ? 'on' : ''}" onclick="${fn}">${label}</button>`;
-  el.innerHTML = `<div class="tprow q">${[['아침', '08:00'], ['점심', '12:00'], ['오후', '15:00'], ['저녁', '18:00']].map(([n, t]) => chip(v === t, `tpSet('${t}')`, `${n}<small>${tpFmt(t).replace(/^오[전후] /, '')}</small>`, 'qk')).join('')}</div>
-    <div class="tprow ap">${chip(!pm, "tpAp('am')", '오전')}${chip(pm, "tpAp('pm')", '오후')}</div>
+  el.innerHTML = `<div class="tprow ap">${chip(!pm, "tpAp('am')", '오전')}${chip(pm, "tpAp('pm')", '오후')}</div>
     <div class="tprow h">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(h => chip(h12 === h, `tpHour(${h})`, h)).join('')}</div>
     <div class="tprow m">${[0, 10, 20, 30, 40, 50].map(m => chip(mm === m, `tpMin(${m})`, pad2(m))).join('')}</div>
     <div class="tprow end"><button type="button" class="tpc clr" onclick="tpSet('')">시간 지우기</button><button type="button" class="tpc done" onclick="tpToggle()">완료</button></div>`;
@@ -738,6 +742,7 @@ function scPick(ic, btn) {
 function openSched(tid, id, date) {
   const t = trip(tid), ex = id ? (t.schedule || []).find(x => x.id === id) : null;
   SC = { tid, ...(ex ? { ...ex } : { id: uid(), date: date || t.start_date, time: '', icon: '🍚', title: '', note: '', url: '', out: '', rooms: '', booking: '' }), _new: !ex };
+  { const legacy = [SC.rooms, SC.booking].filter(Boolean).join('\n'); if (legacy) { SC.note = [SC.note, legacy].filter(Boolean).join('\n'); } SC.rooms = SC.booking = ''; }
   SC._ap = SC.time && +SC.time.split(':')[0] >= 12 ? 'pm' : 'am';
   if (!SCATS.some(x => x[0] === SC.icon)) SC.icon = '✨'; // 예전 종류는 기타로
   if (isStay(SC) && !SC.out) SC.out = addDays(SC.date, 1);
@@ -749,10 +754,8 @@ function openSched(tid, id, date) {
     <div id="tp" class="tp" hidden></div>
     <label class="f"><span>제목</span><input class="in" value="${esc(SC.title)}" oninput="SC.title=this.value" placeholder="예: 고래박물관 구경"></label>
     <div id="stayf" ${isStay(SC) ? '' : 'hidden'}>
-      <label class="f"><span>체크아웃</span><select class="in" id="scout" onchange="SC.out=this.value">${scOutOpts()}</select></label>
-      <label class="f"><span>객실 · 배정 메모 (선택)</span><textarea class="in" rows="2" oninput="SC.rooms=this.value" placeholder="예: 301호 김민수네, 302호 박준호네">${esc(SC.rooms || '')}</textarea></label>
-      <label class="f"><span>예약 · 출입 정보 (선택)</span><textarea class="in" rows="2" oninput="SC.booking=this.value" placeholder="예약자, 예약번호, 출입 비밀번호 등">${esc(SC.booking || '')}</textarea></label></div>
-    <label class="f"><span>메모 (선택)</span><textarea class="in" rows="2" oninput="SC.note=this.value" placeholder="예: 주차는 뒷문, 아이들 간식 챙기기">${esc(SC.note)}</textarea></label>
+      <label class="f"><span>체크아웃</span><select class="in" id="scout" onchange="SC.out=this.value">${scOutOpts()}</select></label></div>
+    <label class="f"><span>메모 (선택)</span><textarea class="in" rows="2" oninput="SC.note=this.value" placeholder="예: 주차는 뒷문, 아이들 간식 챙기기 (숙소는 객실 배정·예약 정보도 여기에)">${esc(SC.note)}</textarea></label>
     <label class="f"><span>네이버지도 링크 (선택)</span><input class="in" value="${esc(SC.url)}" onchange="lgLink2(this)" placeholder="공유 링크를 붙여 넣기"></label>
     <div class="acts">${ex ? `<button class="btn danger" onclick="delSched()">삭제</button>` : ''}<button class="btn" style="flex:2" onclick="saveSched()">저장</button></div>`);
 }
@@ -764,7 +767,7 @@ async function putSched(t, list, okMsg) {
 async function saveSched() {
   if (!(SC.title || '').trim()) return toast('제목을 입력해 주세요');
   const t = trip(SC.tid), row = { id: SC.id, date: SC.date, time: SC.time || '', icon: SC.icon, title: SC.title.trim(), note: (SC.note || '').trim(), url: (SC.url || '').trim() };
-  if (isStay(row)) { if (!SC.out || SC.out <= SC.date) return toast('체크아웃은 체크인 다음 날부터 고를 수 있어요'); Object.assign(row, { out: SC.out, rooms: (SC.rooms || '').trim(), booking: (SC.booking || '').trim() }); }
+  if (isStay(row)) { if (!SC.out || SC.out <= SC.date) return toast('체크아웃은 체크인 다음 날부터 고를 수 있어요'); row.out = SC.out; }
   const list = [...(t.schedule || [])], i = list.findIndex(x => x.id === row.id), old = i >= 0 ? list[i] : null;
   if (old && old.date === row.date && (old.time || '') === (row.time || '')) list[i] = row;
   else { if (i >= 0) list.splice(i, 1); const kk = x => x.time || (isStay(x) ? '15:00' : '99:99'), k = kk(row);
@@ -1172,7 +1175,7 @@ function seedDemo() {
   const trips = [
     { id: uid(), title: '2026년 제1회', place: '가평', start_date: '2026-04-25', end_date: '2026-04-26', families: pick(9), album_url: 'https://photos.google.com/', memo: '첫 단체 글램핑! 밤에 다 같이 마시멜로 구움', cover: '', photos: [], paid: [] },
     { id: uid(), title: '2026년 제2회', place: '태안', start_date: '2026-08-14', end_date: '2026-08-16', families: pick(11), album_url: '', memo: '', cover: '', photos: [], paid: [] },
-    { id: uid(), title: '2026년 제3회', place: '평창', start_date: addDays(d, -1), end_date: addDays(d, 1), families: pick(10), album_url: '', memo: '', cover: '', photos: [], paid: [], schedule: [{ id: uid(), date: addDays(d, -1), time: '', icon: '🏠', title: '평창 눈꽃 펜션', out: addDays(d, 1), note: '', url: '', rooms: '본관 1층 김민수네·이지은\n별채 박준호네', booking: '예약자 김민수 · 예약번호 A12345\n현관 비밀번호 2580#' }, { id: uid(), date: addDays(d, -1), time: '16:30', icon: '🎡', title: '눈썰매장', note: '', url: '' }] },
+    { id: uid(), title: '2026년 제3회', place: '평창', start_date: addDays(d, -1), end_date: addDays(d, 1), families: pick(10), album_url: '', memo: '', cover: '', photos: [], paid: [], schedule: [{ id: uid(), date: addDays(d, -1), time: '', icon: '🏠', title: '평창 눈꽃 펜션', out: addDays(d, 1), note: '본관 1층 김민수네·이지은\n별채 박준호네\n예약자 김민수 · 현관 비밀번호 2580#', url: '' }, { id: uid(), date: addDays(d, -1), time: '16:30', icon: '🎡', title: '눈썰매장', note: '', url: '' }] },
     { id: uid(), title: '2027년 제1회', place: '제주', start_date: '2027-04-10', end_date: '2027-04-12', families: pick(8), album_url: '', memo: '', cover: '', photos: [], paid: [] }
   ];
   const ex = []; const mk = (t, title, category, amount, payerIdx, mode, skip = [], day = 0) => {

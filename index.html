@@ -279,7 +279,7 @@ textarea.in{min-height:80px;resize:vertical}
 .stg{background:var(--g2);color:var(--g);font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px}
 .tnn{color:var(--sub);font-size:12.5px;font-weight:700}
 .tbk{margin-top:8px;background:var(--bg);border-radius:10px;padding:8px 10px}.tbk summary{font-size:13px;font-weight:700;cursor:pointer}
-.dot{touch-action:none;cursor:grab;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.ti{-webkit-touch-callout:none}
 .ti{-webkit-user-select:none;user-select:none}
 .dghint{color:var(--sub);font-size:12px;margin:-4px 2px 8px}
 .ti.ph{opacity:.28}.ti.ph .tc{border-style:dashed}
@@ -687,26 +687,40 @@ function scheduleSec(t) {
     const list = autos.filter(x => x.date === d).concat(items.filter(x => x.date === d));
     const n = base.indexOf(d);
     return `<div class="tday" data-d="${d}"><div class="tdh"><span class="tdchip">${n >= 0 ? `🐥 ${n + 1}일차` : '🐥 그 밖의 날'}<small>${md(d)} (${dowK(d)})</small></span><button class="chk" onclick="openSched('${t.id}','','${d}')">+ 일정</button></div>
-      <div class="tl"><div class="tempty" ${list.length ? 'hidden' : ''}>아직 일정이 없어요 🌱</div>${list.map((x, i) => { const stay = !x.auto && isStay(x), map = x.auto ? '' : scMap(x); return `<div class="ti ${i === list.length - 1 ? 'last' : ''} ${x.auto ? 'auto' : ''}" data-id="${x.auto ? '' : x.id}" onclick="if(window._nc)return;openSched('${t.id}','${x.auto ? x.sid : x.id}')">
-        <i class="dot ${x.auto ? 'ca' : scCls(x.icon)}" ${x.auto ? '' : `onpointerdown="dgStart(event,'${t.id}')" title="잡고 끌어서 순서 바꾸기"`}>${esc(x.icon)}</i>
+      <div class="tl"><div class="tempty" ${list.length ? 'hidden' : ''}>아직 일정이 없어요 🌱</div>${list.map((x, i) => { const stay = !x.auto && isStay(x), map = x.auto ? '' : scMap(x); return `<div class="ti ${i === list.length - 1 ? 'last' : ''} ${x.auto ? 'auto' : ''}" data-id="${x.auto ? '' : x.id}" onclick="if(window._nc)return;openSched('${t.id}','${x.auto ? x.sid : x.id}')" ${x.auto ? '' : `onpointerdown="dgDown(event,'${t.id}')" oncontextmenu="return false"`}>
+        <i class="dot ${x.auto ? 'ca' : scCls(x.icon)}">${esc(x.icon)}</i>
         <div class="tc"><div class="tt">${x.time ? `<span class="tmk">${esc(x.time)}</span>` : ''}${stay ? '<span class="stg">숙소</span>' : ''}<b>${esc(x.title)}</b>${map ? `<a class="tmap" href="${esc(map)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 ${/^https?:\/\//i.test(x.url || '') ? '지도 열기' : '지도 검색'}</a>` : ''}</div>
           ${noteOf(x) ? `<div class="tn">${esc(noteOf(x))}</div>` : ''}</div></div>`; }).join('')}</div></div>`;
   }).join('');
-  return `<div class="sec" style="margin-top:0"><h2>일정<span>${(t.schedule || []).length}개</span></h2></div><div class="dghint">왼쪽 아이콘을 잡고 끌면 순서와 날짜를 바꿀 수 있어요</div><div class="box tlbox">${body}</div><div style="height:14px"></div>`;
+  return `<div class="sec" style="margin-top:0"><h2>일정<span>${(t.schedule || []).length}개</span></h2></div><div class="dghint">길게 누르면 끌어서 순서·날짜 변경, 짧게 누르면 수정</div><div class="box tlbox">${body}</div><div style="height:14px"></div>`;
 }
 /* ===== 일정 끌어서 순서 바꾸기 ===== */
 let DG = null;
-function dgStart(e, tid) {
-  if (DG || (e.button != null && e.button > 0)) return;
-  const ti = e.currentTarget.closest('.ti'); if (!ti || ti.classList.contains('auto')) return;
-  e.preventDefault(); e.stopPropagation();
+/* 길게 누르면 끌어서 이동, 짧게 누르면 수정 */
+let DP = null;
+function dgDown(e, tid) {
+  if (DG || DP || (e.button != null && e.button > 0) || e.target.closest('a')) return;
+  const ti = e.currentTarget; if (ti.classList.contains('auto')) return;
+  DP = { tid, ti, x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' };
+  DP.t = setTimeout(() => dgBegin(), 320);
+  window.addEventListener('pointermove', dpMove); window.addEventListener('pointerup', dpCancel); window.addEventListener('pointercancel', dpCancel);
+}
+function dpMove(e) {
+  if (!DP) return;
+  const d = Math.hypot(e.clientX - DP.x, e.clientY - DP.y);
+  if (DP.mouse ? d > 5 : d > 10) { if (DP.mouse) { DP.y = e.clientY; dgBegin(); } else dpCancel(); }
+}
+function dpCancel() { if (!DP) return; clearTimeout(DP.t); window.removeEventListener('pointermove', dpMove); window.removeEventListener('pointerup', dpCancel); window.removeEventListener('pointercancel', dpCancel); DP = null; }
+document.addEventListener('touchmove', e => { if (DG) e.preventDefault(); }, { passive: false });
+function dgBegin() {
+  const { tid, ti, y } = DP; dpCancel(); if (DG || !ti.isConnected) return;
   const r = ti.getBoundingClientRect(), fl = ti.cloneNode(true);
-  fl.removeAttribute('onclick'); fl.classList.add('fl'); fl.classList.remove('last');
+  fl.removeAttribute('onclick'); fl.removeAttribute('onpointerdown'); fl.classList.add('fl'); fl.classList.remove('last');
   fl.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`;
   document.body.appendChild(fl); ti.classList.add('ph');
   document.body.classList.add('dging');
-  try { navigator.vibrate && navigator.vibrate(12); } catch (_) {}
-  DG = { tid, ti, fl, oy: e.clientY - r.top, y: e.clientY, moved: false };
+  try { navigator.vibrate && navigator.vibrate(14); } catch (_) {}
+  DG = { tid, ti, fl, oy: y - r.top, y, moved: false };
   window.addEventListener('pointermove', dgMove, { passive: false });
   window.addEventListener('pointerup', dgEnd); window.addEventListener('pointercancel', dgEnd);
   DG.raf = requestAnimationFrame(dgLoop);

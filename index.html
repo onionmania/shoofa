@@ -306,6 +306,19 @@ body.dging{cursor:grabbing;-webkit-user-select:none;user-select:none}
 #undo button{border:0;background:#ffd36b;color:#3b2a00;font-weight:800;font-size:14px;border-radius:10px;padding:8px 12px;cursor:pointer;font-family:inherit;white-space:nowrap}
 #undo i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#ffd36b;transform-origin:left}
 #undo.on i{animation:undobar 5s linear forwards}@keyframes undobar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.tpl{background:#fff;border-radius:14px;padding:8px 10px 10px;margin-bottom:8px}
+.tpbw{position:relative;height:34px}
+.tpbub{position:absolute;top:2px;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:#fff;font-weight:800;font-size:13.5px;border-radius:999px;padding:5px 12px;transition:left .12s ease}
+.tpbub::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--ink)}
+.tpbub.off{background:#cfc6b4;color:#fff}.tpbub.off::after{border-top-color:#cfc6b4}
+#tpr{-webkit-appearance:none;appearance:none;display:block;width:100%;height:30px;margin:0;background:transparent;touch-action:pan-y;cursor:pointer}
+#tpr::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,#2f6fb5 var(--p,0%),#e4ddd0 var(--p,0%))}
+#tpr::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(90deg,#2f6fb5 var(--p,0%),#e4ddd0 var(--p,0%))}
+#tpr::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:4px solid #2f6fb5;margin-top:-9px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#tpr::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:4px solid #2f6fb5;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#tpr.off::-webkit-slider-thumb{border-color:#bdb3a0}#tpr.off::-moz-range-thumb{border-color:#bdb3a0}
+.tpticks{height:8px;margin:0 13px;background:linear-gradient(90deg,#bfb4a0 2px,transparent 0) 0 0/calc((100% - 2px)/18) 100%;border-right:2px solid #bfb4a0}
+.tplab{display:flex;justify-content:space-between;margin:2px 0 0;font-size:11.5px;font-weight:700;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -402,6 +415,7 @@ async function loadAll() {
   const [f, t, e] = await Promise.all([db.all('families'), db.all('trips'), db.all('expenses')]);
   S.families = f.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
   S.trips = t; S.expenses = e;
+  S.trips.forEach(x => { if (Array.isArray(x.schedule)) x.schedule = x.schedule.map(i => i.icon === '🎡' ? { ...i, icon: '🎉' } : i); });
   const ids = new Set(S.families.map(x => x.id));
   S.trips.forEach(x => { x.families = (x.families || []).filter(y => ids.has(y.fid)); });
   S.expenses = S.expenses.filter(x => ids.has(x.payer)); S.expenses.forEach(x => { x.targets = (x.targets || []).filter(y => ids.has(y.fid)); });
@@ -631,7 +645,7 @@ function infoTab(t) {
 }
 /* ===== 일정 타임라인 (수직선) ===== */
 let SC = null;
-const SCATS = [['🏠', '숙소'], ['🍚', '식사'], ['🎡', '놀이'], ['🛒', '장보기'], ['✨', '기타']];
+const SCATS = [['🏠', '숙소'], ['🍚', '식사'], ['🎉', '놀이'], ['🛒', '장보기'], ['✨', '기타']];
 const scCls = ic => 'c' + Math.max(0, SCATS.findIndex(x => x[0] === ic));
 const dowK = s => '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()];
 function tripDates(t) { const a = []; for (let d = t.start_date; d <= t.end_date && a.length < 60; d = addDays(d, 1)) a.push(d); return a; }
@@ -723,22 +737,32 @@ function dgEnd() {
 }
 /* ===== 시간 입력 (칩 선택, 10분 단위) ===== */
 const pad2 = n => String(n).padStart(2, '0');
-const tpFmt = v => { if (!v) return '시간 미정'; const [h, m] = v.split(':').map(Number); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + pad2(m); };
-function tpToggle() { const el = $('#tp'); el.hidden = !el.hidden; if (!el.hidden) tpDraw(); $('#tpbtn').classList.toggle('open', !el.hidden); }
-function tpSet(v) { SC.time = v || ''; if (v) SC._ap = +v.split(':')[0] >= 12 ? 'pm' : 'am'; const b = $('#tpbtn'); if (b) b.firstElementChild.textContent = tpFmt(SC.time); tpDraw(); }
+const tpFmt = v => { if (!v) return '시간 미정'; if (v.slice(0, 2) === '24') return '자정 (밤 12:00)'; const [h, m] = v.split(':').map(Number); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + pad2(m); };
+function tpToggle() { const el = $('#tp'); el.hidden = !el.hidden; if (!el.hidden) { tpDraw(); tpSync(); } $('#tpbtn').classList.toggle('open', !el.hidden); }
+function tpSet(v) { SC.time = v || ''; if (v) SC._ap = +v.split(':')[0] >= 12 ? 'pm' : 'am'; const b = $('#tpbtn'); if (b) b.firstElementChild.textContent = tpFmt(SC.time); tpDraw(); tpSync(); }
 function tpAp(a) { SC._ap = a; if (SC.time) { const [h, m] = SC.time.split(':').map(Number), h12 = h % 12 || 12; tpSet(pad2(a === 'pm' ? h12 % 12 + 12 : h12 % 12) + ':' + pad2(m)); } else tpDraw(); }
 function tpHour(h12) { const m = SC.time ? +SC.time.split(':')[1] : 0; tpSet(pad2(SC._ap === 'pm' ? h12 % 12 + 12 : h12 % 12) + ':' + pad2(m)); }
 function tpMin(m) { if (!SC.time) return toast('먼저 시를 골라 주세요'); tpSet(SC.time.split(':')[0] + ':' + pad2(m)); }
+/* 수직선(가로 선) 방식: 오전 6시 ~ 자정, 30분 단위 */
+function tpSlide(i) { i = +i; const m = 360 + i * 30; tpSet(pad2(Math.floor(m / 60)) + ':' + pad2(m % 60)); }
+function tpSync() {
+  const r = $('#tpr'), bub = $('#tpbub'); if (!r) return;
+  let i = null; if (SC.time) { const [h, m] = SC.time.split(':').map(Number), x = (h * 60 + m - 360) / 30; if (x >= 0 && x <= 36 && Number.isInteger(x)) i = x; }
+  r.classList.toggle('off', i == null); if (i != null) r.value = i;
+  const f = (i == null ? +r.value : i) / 36; r.style.setProperty('--p', (i == null ? 0 : f * 100) + '%');
+  bub.textContent = SC.time ? tpFmt(SC.time) : '시간 미정 · 동그라미를 끌어 보세요';
+  bub.style.left = `calc(13px + (100% - 26px) * ${i == null ? 0.5 : f})`; bub.classList.toggle('off', i == null);
+}
 function tpDraw() {
-  const el = $('#tp'); if (!el) return;
-  const v = SC.time, h12 = v ? (+v.split(':')[0]) % 12 || 12 : null, mm = v ? +v.split(':')[1] : null, pm = SC._ap === 'pm';
+  const el = $('#tpc'); if (!el) return;
+  const v = SC.time, h12 = v && +v.split(':')[0] < 24 ? (+v.split(':')[0]) % 12 || 12 : null, mm = v ? +v.split(':')[1] : null, pm = SC._ap === 'pm';
   const chip = (on, fn, label, cls = '') => `<button type="button" class="tpc ${cls} ${on ? 'on' : ''}" onclick="${fn}">${label}</button>`;
   el.innerHTML = `<div class="tprow ap">${chip(!pm, "tpAp('am')", '오전')}${chip(pm, "tpAp('pm')", '오후')}</div>
     <div class="tprow h">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(h => chip(h12 === h, `tpHour(${h})`, h)).join('')}</div>
     <div class="tprow m">${[0, 10, 20, 30, 40, 50].map(m => chip(mm === m, `tpMin(${m})`, pad2(m))).join('')}</div>
     <div class="tprow end"><button type="button" class="tpc clr" onclick="tpSet('')">시간 지우기</button><button type="button" class="tpc done" onclick="tpToggle()">완료</button></div>`;
 }
-const NOTE_PHS = { '🏠': '예: 301호 · 현관 비번 1234# · 주차 건물 뒤편 무료', '🍚': '예: 12시 예약 · 아이 의자 요청 · 주차 가능', '🎡': '예: 입장권 현장 구매 · 아이 키 제한 확인 · 편한 신발', '🛒': '예: 고기 · 상추 · 아이 간식 · 얼음 (하나로마트)', '✨': '예: 준비물, 집합 시간, 이동 방법 등 자유롭게' };
+const NOTE_PHS = { '🏠': '예: 301호 · 현관 비번 1234# · 주차 건물 뒤편 무료', '🍚': '예: 12시 예약 · 아이 의자 요청 · 주차 가능', '🎉': '예: 입장권 현장 구매 · 아이 키 제한 확인 · 편한 신발', '🛒': '예: 고기 · 상추 · 아이 간식 · 얼음 (하나로마트)', '✨': '예: 준비물, 집합 시간, 이동 방법 등 자유롭게' };
 const notePh = ic => NOTE_PHS[ic] || NOTE_PHS['✨'];
 function scPick(ic, btn) {
   SC.icon = ic; document.querySelectorAll('.scp').forEach(b => b.classList.toggle('on', b === btn));
@@ -755,7 +779,11 @@ function openSched(tid, id, date) {
     <div class="f"><span>어떤 일정이에요?</span><div class="scpick">${SCATS.map(([ic, nm]) => `<button type="button" class="scp ${scCls(ic)} ${SC.icon === ic ? 'on' : ''}" onclick="scPick('${ic}',this)"><i>${ic}</i><small>${nm}</small></button>`).join('')}</div></div>
     <div class="row2"><label class="f"><span>날짜</span><select class="in" onchange="SC.date=this.value">${dates.map(d => `<option value="${d}" ${d === SC.date ? 'selected' : ''}>${md(d)} (${dowK(d)})</option>`).join('')}</select></label>
       <div class="f"><span>시간 (선택)</span><button type="button" class="in tpbtn" id="tpbtn" onclick="tpToggle()"><span>${tpFmt(SC.time)}</span><i>⌄</i></button></div></div>
-    <div id="tp" class="tp" hidden></div>
+    <div id="tp" class="tp" hidden>
+      <div class="tpl"><div class="tpbw"><div class="tpbub" id="tpbub"></div></div>
+        <input type="range" id="tpr" min="0" max="36" step="1" value="12" oninput="tpSlide(this.value)" aria-label="시간 (오전 6시~자정, 30분 단위)">
+        <div class="tpticks"></div><div class="tplab"><span>오전 6시</span><span>정오</span><span>오후 6시</span><span>자정</span></div></div>
+      <div id="tpc"></div></div>
     <label class="f"><span>제목</span><input class="in" value="${esc(SC.title)}" oninput="SC.title=this.value" placeholder="예: 고래박물관 구경"></label>
     <label class="f"><span>메모 (선택)</span><textarea class="in" id="scnote" rows="2" oninput="SC.note=this.value" placeholder="${notePh(SC.icon)}">${esc(SC.note)}</textarea></label>
     <label class="f"><span>네이버지도 링크 (선택)</span><input class="in" value="${esc(SC.url)}" onchange="lgLink2(this)" placeholder="공유 링크를 붙여 넣기"></label>
@@ -1191,13 +1219,13 @@ function seedDemo() {
   const trips = [
     { id: uid(), title: '2026년 제1회', place: '가평', start_date: '2026-04-25', end_date: '2026-04-26', families: pick(9), album_url: 'https://photos.google.com/', memo: '첫 단체 글램핑! 밤에 다 같이 마시멜로 구움', cover: '', photos: [], paid: [] },
     { id: uid(), title: '2026년 제2회', place: '태안', start_date: '2026-08-14', end_date: '2026-08-16', families: pick(11), album_url: '', memo: '', cover: '', photos: [], paid: [] },
-    { id: uid(), title: '2026년 제3회', place: '평창', start_date: addDays(d, -1), end_date: addDays(d, 1), families: pick(10), album_url: '', memo: '', cover: '', photos: [], paid: [], schedule: [{ id: uid(), date: addDays(d, -1), time: '', icon: '🏠', title: '평창 눈꽃 펜션', note: '본관 1층 김민수네·이지은\n별채 박준호네\n예약자 김민수 · 현관 비밀번호 2580#', url: '' }, { id: uid(), date: addDays(d, -1), time: '16:30', icon: '🎡', title: '눈썰매장', note: '', url: '' }] },
+    { id: uid(), title: '2026년 제3회', place: '평창', start_date: addDays(d, -1), end_date: addDays(d, 1), families: pick(10), album_url: '', memo: '', cover: '', photos: [], paid: [], schedule: [{ id: uid(), date: addDays(d, -1), time: '', icon: '🏠', title: '평창 눈꽃 펜션', note: '본관 1층 김민수네·이지은\n별채 박준호네\n예약자 김민수 · 현관 비밀번호 2580#', url: '' }, { id: uid(), date: addDays(d, -1), time: '16:30', icon: '🎉', title: '눈썰매장', note: '', url: '' }] },
     { id: uid(), title: '2027년 제1회', place: '제주', start_date: '2027-04-10', end_date: '2027-04-12', families: pick(8), album_url: '', memo: '', cover: '', photos: [], paid: [] }
   ];
   const ex = []; const mk = (t, title, category, amount, payerIdx, mode, skip = [], day = 0) => {
     const tg = t.families.filter((x, i) => !skip.includes(i)); ex.push({ id: uid(), trip_id: t.id, title, category, amount, payer: t.families[payerIdx].fid, mode, targets: tg, spent_on: addDays(t.start_date, day), updated_by: famName(t.families[payerIdx].fid), updated_at: new Date().toISOString(), history: [] }); };
   S.families = fams;
-  trips[0].schedule = [{ id: uid(), date: trips[0].start_date, time: '10:00', icon: '🚗', title: '집 앞에서 출발', note: '휴게소에서 간식 사기', url: '' }, { id: uid(), date: trips[0].start_date, time: '12:30', icon: '🍚', title: '막국수 점심', note: '', url: '' }, { id: uid(), date: trips[0].start_date, time: '14:00', icon: '🎡', title: '레일바이크', note: '슈팅 주니어는 안전벨트 꼭!', url: '' }, { id: uid(), date: addDays(trips[0].start_date, 1), time: '09:30', icon: '🌅', title: '양떼목장 구경', note: '', url: '' }, { id: uid(), date: addDays(trips[0].start_date, 1), time: '18:00', icon: '🛒', title: '고기 장보기', note: '', url: '' }];
+  trips[0].schedule = [{ id: uid(), date: trips[0].start_date, time: '10:00', icon: '🚗', title: '집 앞에서 출발', note: '휴게소에서 간식 사기', url: '' }, { id: uid(), date: trips[0].start_date, time: '12:30', icon: '🍚', title: '막국수 점심', note: '', url: '' }, { id: uid(), date: trips[0].start_date, time: '14:00', icon: '🎉', title: '레일바이크', note: '슈팅 주니어는 안전벨트 꼭!', url: '' }, { id: uid(), date: addDays(trips[0].start_date, 1), time: '09:30', icon: '🌅', title: '양떼목장 구경', note: '', url: '' }, { id: uid(), date: addDays(trips[0].start_date, 1), time: '18:00', icon: '🛒', title: '고기 장보기', note: '', url: '' }];
   mk(trips[0], '글램핑장 2박', '숙소', 1350000, 0, 'family'); mk(trips[0], '이마트 장보기', '장보기', 486000, 2, 'person'); mk(trips[0], '레일바이크', '입장료', 260000, 4, 'person', [7, 8], 1);
   mk(trips[1], '펜션', '숙소', 1980000, 1, 'family'); mk(trips[1], '하나로마트', '장보기', 612000, 3, 'person', [], 1); mk(trips[1], '갯벌 체험', '입장료', 330000, 5, 'person', [2, 6, 10], 1);
   mk(trips[2], '평창 펜션', '숙소', 1600000, 0, 'family'); mk(trips[2], '장보기', '장보기', 438000, 1, 'person'); mk(trips[2], '눈썰매장', '입장료', 252000, 3, 'person', [4, 9], 1);

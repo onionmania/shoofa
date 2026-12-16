@@ -287,6 +287,16 @@ textarea.in{min-height:80px;resize:vertical}
 .ti.fl::before{display:none}.ti.fl.drop{transform:scale(1);filter:drop-shadow(0 2px 4px rgba(0,0,0,.12))}
 body.dging{cursor:grabbing;-webkit-user-select:none;user-select:none}
 .tl{touch-action:pan-y}
+.tpbtn{display:flex;align-items:center;justify-content:space-between;text-align:left;cursor:pointer;font-family:inherit;color:var(--ink)}
+.tpbtn i{font-style:normal;color:var(--sub);transition:transform .2s}.tpbtn.open i{transform:rotate(180deg)}
+.tp{background:var(--bg,#f5f2ec);border-radius:16px;padding:10px;margin:-4px 0 14px}
+.tprow{display:grid;gap:6px;margin-bottom:8px}.tprow:last-child{margin-bottom:0}
+.tprow.q{grid-template-columns:repeat(4,1fr)}.tprow.ap{grid-template-columns:1fr 1fr}.tprow.h{grid-template-columns:repeat(6,1fr)}.tprow.m{grid-template-columns:repeat(6,1fr)}.tprow.end{grid-template-columns:1fr 1fr}
+.tpc{border:2px solid transparent;background:#fff;border-radius:12px;padding:10px 0;font-size:15px;font-weight:700;font-family:inherit;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:44px}
+.tpc small{font-size:11px;font-weight:600;color:var(--sub)}
+.tpc.on{border-color:var(--ink);background:var(--ink);color:#fff}.tpc.on small{color:#ddd}
+.tpc.clr{color:var(--sub);font-size:13.5px}.tpc.done{background:var(--g);color:#fff}
+.tprow.m .tpc::before{content:":";opacity:.4;margin-right:1px}.tprow.m .tpc{flex-direction:row}
 </style>
 </head>
 <body>
@@ -698,6 +708,24 @@ function dgEnd() {
     catch (e) { t.schedule = old; render(); toast(/schedule/.test(e.message || '') ? '일정 칸이 아직 DB에 없어요' : '순서 저장 실패: ' + e.message); }
   }, 210);
 }
+/* ===== 시간 입력 (칩 선택, 10분 단위) ===== */
+const pad2 = n => String(n).padStart(2, '0');
+const tpFmt = v => { if (!v) return '시간 미정'; const [h, m] = v.split(':').map(Number); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + pad2(m); };
+function tpToggle() { const el = $('#tp'); el.hidden = !el.hidden; if (!el.hidden) tpDraw(); $('#tpbtn').classList.toggle('open', !el.hidden); }
+function tpSet(v) { SC.time = v || ''; if (v) SC._ap = +v.split(':')[0] >= 12 ? 'pm' : 'am'; const b = $('#tpbtn'); if (b) b.firstElementChild.textContent = tpFmt(SC.time); tpDraw(); }
+function tpAp(a) { SC._ap = a; if (SC.time) { const [h, m] = SC.time.split(':').map(Number), h12 = h % 12 || 12; tpSet(pad2(a === 'pm' ? h12 % 12 + 12 : h12 % 12) + ':' + pad2(m)); } else tpDraw(); }
+function tpHour(h12) { const m = SC.time ? +SC.time.split(':')[1] : 0; tpSet(pad2(SC._ap === 'pm' ? h12 % 12 + 12 : h12 % 12) + ':' + pad2(m)); }
+function tpMin(m) { if (!SC.time) return toast('먼저 시를 골라 주세요'); tpSet(SC.time.split(':')[0] + ':' + pad2(m)); }
+function tpDraw() {
+  const el = $('#tp'); if (!el) return;
+  const v = SC.time, h12 = v ? (+v.split(':')[0]) % 12 || 12 : null, mm = v ? +v.split(':')[1] : null, pm = SC._ap === 'pm';
+  const chip = (on, fn, label, cls = '') => `<button type="button" class="tpc ${cls} ${on ? 'on' : ''}" onclick="${fn}">${label}</button>`;
+  el.innerHTML = `<div class="tprow q">${[['아침', '08:00'], ['점심', '12:00'], ['오후', '15:00'], ['저녁', '18:00']].map(([n, t]) => chip(v === t, `tpSet('${t}')`, `${n}<small>${tpFmt(t).replace(/^오[전후] /, '')}</small>`, 'qk')).join('')}</div>
+    <div class="tprow ap">${chip(!pm, "tpAp('am')", '오전')}${chip(pm, "tpAp('pm')", '오후')}</div>
+    <div class="tprow h">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(h => chip(h12 === h, `tpHour(${h})`, h)).join('')}</div>
+    <div class="tprow m">${[0, 10, 20, 30, 40, 50].map(m => chip(mm === m, `tpMin(${m})`, pad2(m))).join('')}</div>
+    <div class="tprow end"><button type="button" class="tpc clr" onclick="tpSet('')">시간 지우기</button><button type="button" class="tpc done" onclick="tpToggle()">완료</button></div>`;
+}
 function scOutOpts() {
   const opts = []; for (let i = 1; i <= 14; i++) { const d = addDays(SC.date, i); opts.push(`<option value="${d}" ${d === SC.out ? 'selected' : ''}>${md(d)} (${dowK(d)}) · ${i}박</option>`); }
   return opts.join('');
@@ -710,13 +738,15 @@ function scPick(ic, btn) {
 function openSched(tid, id, date) {
   const t = trip(tid), ex = id ? (t.schedule || []).find(x => x.id === id) : null;
   SC = { tid, ...(ex ? { ...ex } : { id: uid(), date: date || t.start_date, time: '', icon: '🍚', title: '', note: '', url: '', out: '', rooms: '', booking: '' }), _new: !ex };
+  SC._ap = SC.time && +SC.time.split(':')[0] >= 12 ? 'pm' : 'am';
   if (!SCATS.some(x => x[0] === SC.icon)) SC.icon = '✨'; // 예전 종류는 기타로
   if (isStay(SC) && !SC.out) SC.out = addDays(SC.date, 1);
   const dates = [...new Set([...tripDates(t), SC.date])].sort();
   openSheet(`<h3>${ex ? '일정 수정' : '일정 추가'}</h3>
     <div class="f"><span>어떤 일정이에요?</span><div class="scpick">${SCATS.map(([ic, nm]) => `<button type="button" class="scp ${scCls(ic)} ${SC.icon === ic ? 'on' : ''}" onclick="scPick('${ic}',this)"><i>${ic}</i><small>${nm}</small></button>`).join('')}</div></div>
     <div class="row2"><label class="f"><span>날짜</span><select class="in" onchange="scDate(this.value)">${dates.map(d => `<option value="${d}" ${d === SC.date ? 'selected' : ''}>${md(d)} (${dowK(d)})</option>`).join('')}</select></label>
-      <label class="f"><span>시간 (선택)</span><input type="time" class="in" value="${esc(SC.time)}" onchange="SC.time=this.value"></label></div>
+      <div class="f"><span>시간 (선택)</span><button type="button" class="in tpbtn" id="tpbtn" onclick="tpToggle()"><span>${tpFmt(SC.time)}</span><i>⌄</i></button></div></div>
+    <div id="tp" class="tp" hidden></div>
     <label class="f"><span>제목</span><input class="in" value="${esc(SC.title)}" oninput="SC.title=this.value" placeholder="예: 고래박물관 구경"></label>
     <div id="stayf" ${isStay(SC) ? '' : 'hidden'}>
       <label class="f"><span>체크아웃</span><select class="in" id="scout" onchange="SC.out=this.value">${scOutOpts()}</select></label>

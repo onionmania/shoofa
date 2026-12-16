@@ -319,6 +319,9 @@ body.dging{cursor:grabbing;-webkit-user-select:none;user-select:none}
 #tpr.off::-webkit-slider-thumb{border-color:#bdb3a0}#tpr.off::-moz-range-thumb{border-color:#bdb3a0}
 .tpticks{height:8px;margin:0 13px;background:linear-gradient(90deg,#bfb4a0 2px,transparent 0) 0 0/calc((100% - 2px)/18) 100%;border-right:2px solid #bfb4a0}
 .tplab{display:flex;justify-content:space-between;margin:2px 0 0;font-size:11.5px;font-weight:700;color:var(--sub)}
+.tpgrid{display:grid;grid-template-columns:62px 1fr;gap:8px;margin-bottom:8px}
+.tpap{display:grid;grid-template-rows:1fr 1fr;gap:6px}.tpap .tpc{font-size:16px;min-height:0}
+.tpr2 .tprow:last-child{margin-bottom:0}.tpr2 .tpc{padding:8px 0;min-height:40px;font-size:14.5px}
 </style>
 </head>
 <body>
@@ -757,9 +760,9 @@ function tpDraw() {
   const el = $('#tpc'); if (!el) return;
   const v = SC.time, h12 = v && +v.split(':')[0] < 24 ? (+v.split(':')[0]) % 12 || 12 : null, mm = v ? +v.split(':')[1] : null, pm = SC._ap === 'pm';
   const chip = (on, fn, label, cls = '') => `<button type="button" class="tpc ${cls} ${on ? 'on' : ''}" onclick="${fn}">${label}</button>`;
-  el.innerHTML = `<div class="tprow ap">${chip(!pm, "tpAp('am')", '오전')}${chip(pm, "tpAp('pm')", '오후')}</div>
-    <div class="tprow h">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(h => chip(h12 === h, `tpHour(${h})`, h)).join('')}</div>
-    <div class="tprow m">${[0, 10, 20, 30, 40, 50].map(m => chip(mm === m, `tpMin(${m})`, pad2(m))).join('')}</div>
+  el.innerHTML = `<div class="tpgrid"><div class="tpap">${chip(!pm, "tpAp('am')", '오전')}${chip(pm, "tpAp('pm')", '오후')}</div>
+    <div class="tpr2"><div class="tprow h">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(h => chip(h12 === h, `tpHour(${h})`, h)).join('')}</div>
+    <div class="tprow m">${[0, 10, 20, 30, 40, 50].map(m => chip(mm === m, `tpMin(${m})`, pad2(m))).join('')}</div></div></div>
     <div class="tprow end"><button type="button" class="tpc clr" onclick="tpSet('')">시간 지우기</button><button type="button" class="tpc done" onclick="tpToggle()">완료</button></div>`;
 }
 const NOTE_PHS = { '🏠': '예: 301호 · 현관 비번 1234# · 주차 건물 뒤편 무료', '🍚': '예: 12시 예약 · 아이 의자 요청 · 주차 가능', '🎉': '예: 입장권 현장 구매 · 아이 키 제한 확인 · 편한 신발', '🛒': '예: 고기 · 상추 · 아이 간식 · 얼음 (하나로마트)', '✨': '예: 준비물, 집합 시간, 이동 방법 등 자유롭게' };

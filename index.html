@@ -322,6 +322,9 @@ body.dging{cursor:grabbing;-webkit-user-select:none;user-select:none}
 .tpgrid{display:grid;grid-template-columns:62px 1fr;gap:8px;margin-bottom:8px}
 .tpap{display:grid;grid-template-rows:1fr 1fr;gap:6px}.tpap .tpc{font-size:16px;min-height:0}
 .tpr2 .tprow:last-child{margin-bottom:0}.tpr2 .tpc{padding:8px 0;min-height:40px;font-size:14.5px}
+.btn.danger.armed{background:var(--r);color:#fff;border-color:var(--r);animation:armp .35s ease}
+.x.armed,.ph button.armed{background:var(--r)!important;color:#fff!important;border-color:var(--r)!important}
+@keyframes armp{0%{transform:scale(.97)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
 </style>
 </head>
 <body>
@@ -365,6 +368,18 @@ function ask(msg) {
     d.onclick = e => { const r = e.target.dataset && e.target.dataset.r; if (r === undefined) return; d.remove(); res(r === '1'); };
     document.body.appendChild(d);
   });
+}
+/* 삭제 2단계 확인: 처음 누르면 '한 번 더', 3.5초 안에 다시 누르면 실행 */
+function armDel(btn, fn, text) {
+  if (btn._arm) { clearTimeout(btn._t); btn._arm = false; btn.classList.remove('armed'); if (btn._orig != null) btn.innerHTML = btn._orig; return fn(); }
+  btn._arm = true; btn.classList.add('armed');
+  if (btn.classList.contains('btn')) { btn._orig = btn.innerHTML; btn.textContent = text || '한 번 더 누르면 삭제'; } else toast('한 번 더 누르면 삭제돼요');
+  btn._t = setTimeout(() => { btn._arm = false; btn.classList.remove('armed'); if (btn._orig != null) btn.innerHTML = btn._orig; }, 3500);
+}
+function famDelClick(btn) {
+  if (G.id === myFam()) return toast('지금 접속 중인 우리 가족은 삭제할 수 없어요. 이름이나 정보는 수정할 수 있어요');
+  const id = G.id, trs = S.trips.filter(t => (t.families || []).some(x => x.fid === id)), paid = S.expenses.filter(e => e.payer === id);
+  armDel(btn, delFam, trs.length ? `한 번 더 누르면 삭제 (여행 ${trs.length}곳${paid.length ? ` · 지출 ${paid.length}건` : ''} 영향)` : '');
 }
 function showUndo(msg, fn) {
   let u = $('#undo'); if (!u) { u = document.createElement('div'); u.id = 'undo'; document.body.appendChild(u); }
@@ -790,7 +805,7 @@ function openSched(tid, id, date) {
     <label class="f"><span>제목</span><input class="in" value="${esc(SC.title)}" oninput="SC.title=this.value" placeholder="예: 고래박물관 구경"></label>
     <label class="f"><span>메모 (선택)</span><textarea class="in" id="scnote" rows="2" oninput="SC.note=this.value" placeholder="${notePh(SC.icon)}">${esc(SC.note)}</textarea></label>
     <label class="f"><span>네이버지도 링크 (선택)</span><input class="in" value="${esc(SC.url)}" onchange="lgLink2(this)" placeholder="공유 링크를 붙여 넣기"></label>
-    <div class="acts">${ex ? `<button class="btn danger" onclick="delSched()">삭제</button>` : ''}<button class="btn" style="flex:2" onclick="saveSched()">저장</button></div>`);
+    <div class="acts">${ex ? `<button class="btn danger" onclick="armDel(this,delSched)">삭제</button>` : ''}<button class="btn" style="flex:2" onclick="saveSched()">저장</button></div>`);
 }
 function lgLink2(inp) { const m = inp.value.match(/https?:\/\/[^\s]+/); SC.url = m ? m[0] : inp.value.trim(); if (m) inp.value = m[0]; }
 async function putSched(t, list, okMsg) {
@@ -858,7 +873,7 @@ function tripForm(t) {
     <label class="f"><span>구글 포토 공유 앨범 링크</span><input class="in" value="${esc(F.album_url)}" oninput="F.album_url=this.value" placeholder="https://photos.app.goo.gl/..."></label>
     <label class="f"><span>메모 · 명장면</span><textarea class="in" oninput="F.memo=this.value" placeholder="예: 아이들이 처음으로 다 같이 눈썰매 탄 날">${esc(F.memo)}</textarea></label>
     <button class="btn block" onclick="saveTrip()">저장</button>
-    ${t ? `<button class="btn block danger" style="margin-top:10px" onclick="delTrip()">여행 삭제</button>` : ''}
+    ${t ? `<button class="btn block danger" style="margin-top:10px" onclick="armDel(this,delTrip,'한 번 더 누르면 여행·지출 모두 삭제')">여행 삭제</button>` : ''}
   </main>`;
   drawFamPick(); drawPhotos(); rcInit();
   dropZone($('#pcover'), fs => coverFromFile(fs[0])); dropZone($('#pphotos').parentNode, fs => addPhotoFiles(fs));
@@ -1050,7 +1065,7 @@ function rcToggle() { const p = $('#u030'); p.hidden = !p.hidden; $('#rngbtn').c
 function rcDone() { if (RC.start === null || RC.end === null) return; rcToggle(); }
 async function addPhotos(inp) { const fs = [...inp.files]; inp.value = ''; return addPhotoFiles(fs); }
 async function addPhotoFiles(fs) { for (const f of fs) { if (F.photos.length >= 9) { toast('최대 9장까지예요'); break; } F.photos.push(await compress(f, 1000, .72)); } drawPhotos(); }
-function drawPhotos() { $('#pphotos').innerHTML = F.photos.map((p, i) => `<div class="ph"><img src="${p}" alt=""><button onclick="F.photos.splice(${i},1);drawPhotos()">×</button></div>`).join(''); }
+function drawPhotos() { $('#pphotos').innerHTML = F.photos.map((p, i) => `<div class="ph"><img src="${p}" alt=""><button type="button" onclick="armDel(this,()=>{F.photos.splice(${i},1);drawPhotos()})">×</button></div>`).join(''); }
 async function saveTrip() {
   if (!F.title.trim()) return toast('여행 이름을 입력해 주세요');
   if (F.end_date < F.start_date) return toast('종료일이 시작일보다 빨라요');
@@ -1060,7 +1075,6 @@ async function saveTrip() {
     F = null; toast('저장했어요'); location.hash = '#/trip/' + saved.id; } catch (e) { toast('저장 실패: ' + e.message); }
 }
 async function delTrip() {
-  if (!(await ask(`'${F.title}' 여행과 지출 기록을 모두 삭제할까요?`))) return;
   const trRow = S.trips.find(t => t.id === F.id), exRows = S.expenses.filter(e => e.trip_id === F.id), tName = F.title;
   try { await db.del('trips', F.id); S.trips = S.trips.filter(t => t.id !== F.id); S.expenses = S.expenses.filter(e => e.trip_id !== F.id); F = null; location.hash = '#/home';
     if (trRow) showUndo(`'${tName}' 여행을 삭제했어요`, async () => { await db.save('trips', trRow); for (const e of exRows) await db.save('expenses', e); await loadAll(); render(); });
@@ -1093,7 +1107,7 @@ function openExp(tid, eid) {
       <button class="link" onclick="tgAll(true)">전체</button><button class="link" style="margin-left:10px" onclick="tgAll(false)">해제</button></div>
     <div class="box" style="padding:2px 12px;border:1px solid var(--line)" id="etg"></div>
     <div class="preview" id="eprev"></div>
-    <div class="acts">${E._new ? '' : `<button class="btn danger" onclick="delExp()">삭제</button>`}<button class="btn" style="flex:2" onclick="saveExp()">${E._new ? '추가' : '저장'}</button></div>
+    <div class="acts">${E._new ? '' : `<button class="btn danger" onclick="armDel(this,delExp)">삭제</button>`}<button class="btn" style="flex:2" onclick="saveExp()">${E._new ? '추가' : '저장'}</button></div>
     ${last ? `<div class="hist">${(E.history || []).slice(-5).reverse().map(h => `${esc(h.by)} · ${new Date(h.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} ${esc(h.act)} (${won(h.amount)})`).join('<br>')}</div>` : ''}`);
   drawTargets();
   if (E._new) setTimeout(() => $('#eamt').focus(), 250);
@@ -1166,7 +1180,7 @@ function openFam(id) {
     <div class="f" style="margin-bottom:18px"><span style="display:block;font-size:13px;color:var(--sub);font-weight:600;margin-bottom:6px">슈팅 주니어</span><div id="gkids"></div>
       <button class="btn sm ghost" style="margin-top:2px" onclick="G.kids.push({name:'',gender:'M',year:''});drawKids()">+ 슈팅 주니어 추가</button></div>
     <label class="f"><span>정산 받을 계좌 (선택)</span><input class="in" value="${esc(G.account)}" oninput="G.account=this.value" placeholder="예: 카카오뱅크 3333-00-0000000 김철수"></label>
-    <div class="acts">${f ? `<button class="btn danger" onclick="delFam()">삭제</button>` : ''}<button class="btn" style="flex:2" onclick="saveFam()">저장</button></div>`);
+    <div class="acts">${f ? `<button class="btn danger" onclick="famDelClick(this)">삭제</button>` : ''}<button class="btn" style="flex:2" onclick="saveFam()">저장</button></div>`);
   drawKids();
 }
 function drawKids() {
@@ -1175,7 +1189,7 @@ function drawKids() {
     return `<div class="kid"><select class="in" onchange="G.kids[${i}].year=this.value"><option value="">출생연도</option>${ys.map(y => `<option value="${y}" ${String(k.year) === String(y) ? 'selected' : ''}>${y}년생</option>`).join('')}</select>
     <input class="in" value="${esc(k.name)}" placeholder="이름" oninput="G.kids[${i}].name=this.value">
     <button class="gb m ${k.gender === 'M' ? 'on' : ''}" aria-label="남" onclick="G.kids[${i}].gender='M';drawKids()">♂</button><button class="gb f ${k.gender === 'F' ? 'on' : ''}" aria-label="여" onclick="G.kids[${i}].gender='F';drawKids()">♀</button>
-    <button class="x" aria-label="삭제" onclick="G.kids.splice(${i},1);drawKids()"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8c0-.4.3-.8.8-.8h3.4c.5 0 .8.4.8.8V7"/><path d="M6.5 7l.8 12c.1.6.5 1 1.1 1h7.2c.6 0 1-.4 1.1-1l.8-12"/><path d="M10 11v5.5M14 11v5.5"/></svg></button></div>`; }).join('')
+    <button class="x" aria-label="삭제" onclick="armDel(this,()=>{G.kids.splice(${i},1);drawKids()})"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8c0-.4.3-.8.8-.8h3.4c.5 0 .8.4.8.8V7"/><path d="M6.5 7l.8 12c.1.6.5 1 1.1 1h7.2c.6 0 1-.4 1.1-1l.8-12"/><path d="M10 11v5.5M14 11v5.5"/></svg></button></div>`; }).join('')
     || '';
 }
 async function saveFam() {
@@ -1190,7 +1204,6 @@ async function delFam() {
   if (G.id === myFam()) return toast('지금 접속 중인 우리 가족은 삭제할 수 없어요. 이름이나 정보는 수정할 수 있어요');
   const id = G.id, trs = S.trips.filter(t => (t.families || []).some(x => x.fid === id)), paid = S.expenses.filter(e => e.payer === id);
   const note = trs.length ? `\n여행 ${trs.length}곳의 참가 목록에서 빠지${paid.length ? `고, 이 가족이 결제한 지출 ${paid.length}건도 함께 삭제돼요` : '어요'}.` : '';
-  if (!(await ask(`${famName(id)}을(를) 삭제할까요?${note}`))) return;
   const famRow = fam(id), paidRows = paid.map(x => ({ ...x })), tgtRows = S.expenses.filter(e => e.payer !== id && (e.targets || []).some(x => x.fid === id)).map(e => ({ id: e.id, targets: e.targets })), trSnap = trs.map(t => ({ id: t.id, families: t.families })), fName = famName(id);
   try {
     for (const e of paid) await db.del('expenses', e.id);

@@ -325,6 +325,15 @@ body.dging{cursor:grabbing;-webkit-user-select:none;user-select:none}
 .btn.danger.armed{background:var(--r);color:#fff;border-color:var(--r);animation:armp .35s ease}
 .x.armed,.ph button.armed{background:var(--r)!important;color:#fff!important;border-color:var(--r)!important}
 @keyframes armp{0%{transform:scale(.97)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
+.impbtn{width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;border:1.5px dashed var(--g);background:var(--g2);color:var(--g);font-weight:800;font-size:15px;border-radius:14px;padding:11px;margin-bottom:12px;cursor:pointer;font-family:inherit}
+.impbtn small{font-weight:600;font-size:12px;color:var(--sub)}
+.imp-src .btn{width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px}.imp-src small{font-size:12px;font-weight:600;color:var(--sub)}
+.imp-st{margin:12px 0 0;font-size:13.5px;font-weight:700;color:var(--g);background:var(--g2);border-radius:12px;padding:10px 12px}.imp-st.busy{color:#b45a1c;background:var(--o2)}
+.imp-note{font-size:12.5px;color:var(--sub);margin:0 2px 8px}
+.ir{display:flex;gap:8px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}.ir.off{opacity:.45}
+.ir>input[type=checkbox]{margin-top:12px;width:20px;height:20px;flex:none}
+.ir .ib{flex:1;min-width:0}.ir .r1{display:flex;gap:6px;margin-bottom:6px}.ir .r1 .in{padding:9px;font-size:15px;min-width:0}.ir .r1 .amt{max-width:118px;text-align:right;font-weight:700}
+.ir .tags{display:flex;gap:6px;flex-wrap:wrap}.tg{font-size:11.5px;font-weight:800;border-radius:8px;padding:3px 8px}.tg.r{background:#fde3df;color:var(--r)}.tg.y{background:#fff1cf;color:#8a5a00}
 </style>
 </head>
 <body>
@@ -1097,6 +1106,7 @@ function openExp(tid, eid) {
   E._adj = E.mode === 'person' && E.targets.some(x => x.n !== (tf.find(y => y.fid === x.fid) || {}).n);
   const last = (E.history || []).slice(-1)[0];
   openSheet(`<h3>${E._new ? '지출 추가' : '지출 수정'}</h3>
+    ${E._new ? `<button type="button" class="impbtn" onclick="openImport('${tid}')">📷 사진·결제 문자로 자동 입력<small>영수증, 카드앱 스크린샷, 승인 문자</small></button>` : ''}
     <input class="amtin" id="eamt" inputmode="numeric" placeholder="0원" value="${E.amount ? E.amount.toLocaleString('ko-KR') : ''}" oninput="E.amount=+this.value.replace(/\\D/g,'');this.value=E.amount?E.amount.toLocaleString('ko-KR'):'';drawPreview()">
     <div class="chips cats" style="margin:14px 0">${CATS.map(([c, i]) => `<button class="chip cat ${E.category === c ? 'on' : ''}" onclick="E.category='${c}';document.querySelectorAll('#sheet .chips .chip').forEach(b=>b.classList.toggle('on',b.dataset.c==='${c}'))" data-c="${c}"><span>${i}</span><span>${c}</span></button>`).join('')}</div>
     <label class="f"><span>내용 (선택)</span><input class="in" value="${esc(E.title)}" oninput="E.title=this.value" placeholder="예: 이마트 장보기, 아쿠아리움 입장료"></label>
@@ -1141,6 +1151,107 @@ async function saveExp() {
     history: [...(E.history || []), { by: famName(myFam()), at: new Date().toISOString(), act: E._new ? '추가' : '수정', amount: E.amount }].slice(-20) };
   try { const saved = await db.save('expenses', row); const i = S.expenses.findIndex(x => x.id === saved.id); if (i >= 0) S.expenses[i] = saved; else S.expenses.push(saved);
     toast(E._new ? '추가했어요' : '수정했어요'); E = null; render(); } catch (e) { toast('저장 실패: ' + e.message); }
+}
+/* ===== 영수증·결제내역 자동 입력 (사진=AI, 문자=붙여넣기) ===== */
+let IMP = null;
+const KW = [['숙소', /펜션|호텔|리조트|모텔|숙박|글램핑|캠핑|풀빌라|게스트하우스|민박|스테이/], ['장보기', /마트|슈퍼|편의점|GS25|CU|세븐일레븐|이마트|홈플러스|하나로|코스트코|쿠팡|정육|청과|농협/i],
+  ['입장료', /입장|체험|키즈|놀이|레일바이크|워터|스키|썰매|박물관|공원|수목원|아쿠아|동물원|테마파크|랜드|승마|낚시|티켓/], ['식사', /식당|갈비|치킨|피자|카페|커피|고기|국밥|횟집|냉면|분식|족발|보쌈|파스타|버거|베이커리|빵|맥주|호프|한식|중식|일식|면옥|반점|곱창|막창|삼겹/]];
+const guessCat = title => { const k = KW.find(([, re]) => re.test(title || '')); return k ? k[0] : '기타'; };
+function parseSms(text, t) {
+  const sy = +t.start_date.slice(0, 4), out = [];
+  const chunks = text.split(/\[(?:Web발신|국제발신)\]/).flatMap(c => c.split(/\n\s*\n/)).map(c => c.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  for (const c of chunks) {
+    const am = c.match(/(\d{1,3}(?:,\d{3})+|\d{3,})\s*원/); if (!am) continue;
+    let date = '', m = c.match(/(20\d{2})[-./](\d{1,2})[-./](\d{1,2})/), dre = null;
+    if (m) { date = `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`; dre = m[0]; }
+    else {
+      m = c.match(/(?<!\d)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/) || c.match(/(\d{1,2})월\s*(\d{1,2})일/);
+      if (m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31) {
+        dre = m[0]; const st = new Date(t.start_date + 'T00:00:00Z').getTime();
+        date = [sy - 1, sy, sy + 1].map(y => `${y}-${pad2(m[1])}-${pad2(m[2])}`).sort((a, b) => Math.abs(new Date(a + 'T00:00:00Z') - st) - Math.abs(new Date(b + 'T00:00:00Z') - st))[0];
+      }
+    }
+    let r = c.replace(am[0], ' '); if (dre) r = r.replace(dre, ' ');
+    r = r.replace(/\[[^\]]*\]/g, ' ').replace(/\d{1,2}:\d{2}(:\d{2})?/g, ' ').replace(/(누적|잔액|한도|총\s*누적)[^]*$/, ' ')
+      .replace(/\(?(일시불|할부|\d+개월)\)?/g, ' ').replace(/(신한|국민|KB|삼성|현대|롯데|하나|우리|NH|농협|BC|비씨|씨티|토스|카카오|페이코|네이버)\s*(체크|카드|뱅크|페이|pay)?/gi, ' ')
+      .replace(/(승인|취소|결제|체크카드|신용카드|카드|해외승인|사용)|(?<![A-Za-z])[MX](?![A-Za-z])/g, ' ').replace(/[가-힣]\*[가-힣*]+/g, ' ').replace(/\(\d{3,4}\)|\d{4}(?=\s)/g, ' ').replace(/[\s()·]+/g, ' ').trim();
+    out.push({ title: r.slice(0, 40), amount: +am[1].replace(/,/g, ''), date, category: guessCat(r), canceled: /취소/.test(c) });
+  }
+  return out;
+}
+function shrinkImg(file) {
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, 1400 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); ok({ mime: 'image/jpeg', data: cv.toDataURL('image/jpeg', .82).split(',')[1] }); };
+    im.onerror = () => { URL.revokeObjectURL(url); no(new Error('사진을 열 수 없어요')); }; im.src = url;
+  });
+}
+function openImport(tid) {
+  E = null; const t = trip(tid), tf = t.families || [];
+  IMP = { tid, rows: [], text: '', busy: '', msg: '', mode: 'family', payer: tf.some(x => x.fid === myFam()) ? myFam() : tf[0].fid };
+  drawImp();
+}
+function impClamp(t, d) { return d || (today() < t.start_date ? t.start_date : today() > t.end_date ? t.end_date : today()); }
+function impRows(items, t) {
+  const exist = S.expenses.filter(e => e.trip_id === t.id);
+  return items.map(x => { const date = impClamp(t, x.date); return { on: !x.canceled, title: x.title || '', amount: x.amount, date, category: CATS.some(c => c[0] === x.category) ? x.category : '기타', canceled: !!x.canceled, dup: exist.some(e => e.amount === x.amount && e.spent_on === date), out: date < t.start_date || date > t.end_date }; });
+}
+function drawImp() {
+  const t = trip(IMP.tid), tf = t.families || [], n = IMP.rows.filter(r => r.on && r.amount > 0).length;
+  openSheet(`<h3>사진·문자로 지출 채우기</h3>
+    <div class="imp-src">
+      <button type="button" class="btn ghost" onclick="$('#impf').click()" ${IMP.busy ? 'disabled' : ''}>📷 영수증·결제내역 사진<small>여러 장 가능</small></button>
+      <input type="file" id="impf" accept="image/*" multiple hidden onchange="impPhotos(this.files)">
+    </div>
+    <label class="f" style="margin-top:12px"><span>💬 결제 문자 붙여넣기 (여러 건 가능)</span><textarea class="in" id="imptxt" rows="3" oninput="IMP.text=this.value" placeholder="[Web발신] 신한카드(1234)승인 홍*동 48,200원(일시불)12/15 14:30 이마트 울산점">${esc(IMP.text)}</textarea></label>
+    <button type="button" class="btn ghost" style="width:100%" onclick="impText()" ${IMP.busy ? 'disabled' : ''}>문자 읽기</button>
+    ${IMP.busy ? `<div class="imp-st busy">${esc(IMP.busy)}</div>` : IMP.msg ? `<div class="imp-st">${esc(IMP.msg)}</div>` : ''}
+    ${IMP.rows.length ? `<div class="sec" style="margin:18px 0 8px"><h2>읽은 내용<span>${IMP.rows.length}건</span></h2></div><div class="imp-note">틀린 곳은 고쳐 주세요. 체크한 것만 추가돼요.</div>
+    ${IMP.rows.map((r, i) => `<div class="ir ${r.on ? '' : 'off'}"><input type="checkbox" ${r.on ? 'checked' : ''} onchange="IMP.rows[${i}].on=this.checked;impSum()">
+      <div class="ib"><div class="r1"><input class="in" value="${esc(r.title)}" placeholder="내용" oninput="IMP.rows[${i}].title=this.value"><input class="in amt" inputmode="numeric" value="${r.amount ? r.amount.toLocaleString('ko-KR') : ''}" placeholder="0원" oninput="IMP.rows[${i}].amount=+this.value.replace(/\\D/g,'');this.value=IMP.rows[${i}].amount?IMP.rows[${i}].amount.toLocaleString('ko-KR'):'';impSum()"></div>
+        <div class="r1"><input type="date" class="in" value="${r.date}" onchange="IMP.rows[${i}].date=this.value"><select class="in" onchange="IMP.rows[${i}].category=this.value">${CATS.map(([c, ic]) => `<option ${r.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+        ${r.canceled || r.dup || r.out ? `<div class="tags">${r.canceled ? '<span class="tg r">취소·환불</span>' : ''}${r.dup ? '<span class="tg y">이미 있는 지출일 수 있어요</span>' : ''}${r.out ? '<span class="tg y">여행 기간 밖 날짜</span>' : ''}</div>` : ''}</div></div>`).join('')}
+    <div class="row2" style="margin-top:12px"><label class="f"><span>결제한 가족</span><select class="in" onchange="IMP.payer=this.value">${tf.map(x => `<option value="${x.fid}" ${IMP.payer === x.fid ? 'selected' : ''}>${esc(famName(x.fid))}${x.fid === myFam() ? ' (우리)' : ''}</option>`).join('')}</select></label>
+      <label class="f"><span>나누는 방식</span><select class="in" onchange="IMP.mode=this.value"><option value="family" ${IMP.mode === 'family' ? 'selected' : ''}>가족별 똑같이</option><option value="person" ${IMP.mode === 'person' ? 'selected' : ''}>인원수대로</option></select></label></div>
+    <div class="imp-note">나눌 대상은 참가 가족 전체로 들어가요. 빠진 집은 추가한 뒤 각 지출에서 바꿀 수 있어요.</div>
+    <div class="acts"><button class="btn" style="flex:1" id="impgo" onclick="impSave()">선택한 ${n}건 추가</button></div>` : ''}`);
+}
+function impSum() { const b = $('#impgo'); if (b) b.textContent = `선택한 ${IMP.rows.filter(r => r.on && r.amount > 0).length}건 추가`; document.querySelectorAll('.ir').forEach((el, i) => el.classList.toggle('off', !IMP.rows[i].on)); }
+function impText() {
+  const t = trip(IMP.tid), items = parseSms(IMP.text || '', t);
+  if (!items.length) { IMP.msg = '금액(예: 12,000원)이 들어 있는 결제 문자를 찾지 못했어요'; return drawImp(); }
+  IMP.rows = impRows(items, t).concat(IMP.rows); IMP.text = ''; IMP.msg = `문자에서 ${items.length}건을 읽었어요`; drawImp();
+}
+async function impPhotos(files) {
+  files = [...files].slice(0, 8); if (!files.length) return;
+  const t = trip(IMP.tid); IMP.busy = `사진 ${files.length}장을 읽는 중이에요… (장당 몇 초)`; IMP.msg = ''; drawImp();
+  try {
+    const imgs = []; for (const f of files) imgs.push(await shrinkImg(f));
+    let items = [];
+    if (DEMO) { await new Promise(r => setTimeout(r, 900)); items = [{ title: '데모 마트', amount: 48200, date: t.start_date, category: '장보기' }, { title: '데모 식당', amount: 96000, date: addDays(t.start_date, 1), category: '식사' }]; IMP.msg = '데모라서 예시 결과를 보여 드려요'; }
+    else for (let i = 0; i < imgs.length; i += 3) {
+      const { data, error } = await sb.functions.invoke('parse-receipt', { body: { images: imgs.slice(i, i + 3), today: today(), start: t.start_date, end: t.end_date } });
+      if (error) { let j = {}; try { j = await error.context.json(); } catch (_) {} throw new Error(({ no_key: 'AI 키가 아직 등록되지 않았어요. 관리자가 설정해야 해요', limit: '오늘 사용 한도를 넘었어요. 내일 다시 써 주세요', auth: '접속 정보가 풀렸어요. 새로고침 후 다시 들어와 주세요', member: '접속 정보가 풀렸어요. 새로고침 후 다시 들어와 주세요', too_big: '사진이 너무 커요', ai: 'AI가 응답하지 못했어요 (' + (j.status || '') + '). 잠시 뒤 다시 해 보세요' })[j.error] || ('읽기 실패: ' + (j.detail || error.message))); }
+      items = items.concat(data.items || []);
+    }
+    if (!items.length) IMP.msg = '결제 내역을 찾지 못했어요. 글자가 잘 보이는 사진으로 다시 해 보세요'; else if (!DEMO) IMP.msg = `사진에서 ${items.length}건을 읽었어요`;
+    IMP.rows = impRows(items, t).concat(IMP.rows);
+  } catch (e) { IMP.msg = e.message; }
+  IMP.busy = ''; drawImp();
+}
+async function impSave() {
+  const t = trip(IMP.tid), tf = t.families || [], list = IMP.rows.filter(r => r.on && r.amount > 0);
+  if (!list.length) return toast('추가할 항목을 체크해 주세요');
+  const now = new Date().toISOString(), by = famName(myFam()), added = [];
+  try {
+    for (const r of list) {
+      const row = { id: uid(), trip_id: t.id, title: (r.title || '').trim(), category: r.category, amount: r.amount, payer: IMP.payer, mode: IMP.mode, targets: tf.map(x => ({ fid: x.fid, n: x.n })), spent_on: r.date, updated_by: by, updated_at: now, history: [{ by, at: now, act: '추가', amount: r.amount }] };
+      const saved = await db.save('expenses', row); S.expenses.push(saved); added.push(saved.id);
+    }
+  } catch (e) { toast('저장 실패: ' + e.message); render(); return; }
+  IMP = null; closeSheet(true); render();
+  showUndo(`${added.length}건을 추가했어요`, async () => { for (const id of added) await db.del('expenses', id); S.expenses = S.expenses.filter(x => !added.includes(x.id)); render(); });
 }
 async function delExp() {
   const row = S.expenses.find(x => x.id === E.id); if (!row) return;

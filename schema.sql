@@ -151,11 +151,11 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from profiles where user_id = auth.uid())
 $$;
 
--- 숙소는 일정(schedule)의 한 종류(icon='🏠')로 통합: 기존 lodgings 데이터를 일정으로 옮김
-update trips t set
-  schedule = t.schedule || coalesce((select jsonb_agg(jsonb_build_object(
-    'id', l->>'id', 'date', l->>'checkin', 'time', '', 'icon', '🏠', 'title', l->>'name',
-    'note', '', 'url', coalesce(l->>'url',''), 'out', l->>'checkout',
-    'rooms', coalesce(l->>'rooms',''), 'booking', coalesce(l->>'booking',''))) from jsonb_array_elements(t.lodgings) l where l->>'checkin' is not null), '[]'::jsonb),
-  lodgings = '[]'::jsonb
-where jsonb_array_length(t.lodgings) > 0;
+-- 영수증 읽기 호출 횟수 기록(남용 방지). 서버 함수(service role)만 접근 → 정책 없이 RLS만 켠다
+create table if not exists public.receipt_calls (
+  id bigint generated always as identity primary key,
+  user_id uuid not null,
+  at timestamptz not null default now()
+);
+create index if not exists receipt_calls_user_at on public.receipt_calls (user_id, at desc);
+alter table public.receipt_calls enable row level security;

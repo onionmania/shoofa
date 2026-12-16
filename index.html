@@ -244,7 +244,7 @@ textarea.in{min-height:80px;resize:vertical}
 .tt{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}.tt b{font-size:15.5px;letter-spacing:-.02em}
 .tmk{background:var(--ink);color:#fff;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums}
 .tn{color:var(--sub);font-size:13px;margin-top:4px;white-space:pre-wrap}
-.tmap{display:inline-block;margin-top:7px;text-decoration:none;background:var(--g2);color:var(--g);font-weight:700;font-size:12.5px;border-radius:9px;padding:6px 10px}
+.tmap{display:inline-block;margin-left:auto;white-space:nowrap;align-self:center;text-decoration:none;background:var(--g2);color:var(--g);font-weight:700;font-size:12.5px;border-radius:9px;padding:4px 9px}
 .tempty{color:var(--sub);font-size:13px;padding:6px 4px 10px 54px}
 .scpick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
 .scp{border:2px solid transparent;border-radius:14px;padding:6px 0;cursor:pointer;background:var(--bg,#f5f2ec);display:flex;flex-direction:column;align-items:center;gap:1px;font-family:inherit}
@@ -648,9 +648,8 @@ function scheduleSec(t) {
     return `<div class="tday" data-d="${d}"><div class="tdh"><span class="tdchip">${n >= 0 ? `🐥 ${n + 1}일차` : '🐥 그 밖의 날'}<small>${md(d)} (${dowK(d)})</small></span><button class="chk" onclick="openSched('${t.id}','','${d}')">+ 일정</button></div>
       <div class="tl"><div class="tempty" ${list.length ? 'hidden' : ''}>아직 일정이 없어요 🌱</div>${list.map((x, i) => { const stay = !x.auto && isStay(x), map = x.auto ? '' : scMap(x); return `<div class="ti ${i === list.length - 1 ? 'last' : ''} ${x.auto ? 'auto' : ''}" data-id="${x.auto ? '' : x.id}" onclick="if(window._nc)return;openSched('${t.id}','${x.auto ? x.sid : x.id}')">
         <i class="dot ${x.auto ? 'ca' : scCls(x.icon)}" ${x.auto ? '' : `onpointerdown="dgStart(event,'${t.id}')" title="잡고 끌어서 순서 바꾸기"`}>${esc(x.icon)}</i>
-        <div class="tc"><div class="tt">${x.time ? `<span class="tmk">${esc(x.time)}</span>` : ''}${stay ? '<span class="stg">숙소</span>' : ''}<b>${esc(x.title)}</b></div>
-          ${noteOf(x) ? `<div class="tn">${esc(noteOf(x))}</div>` : ''}
-          ${map ? `<a class="tmap" href="${esc(map)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 ${/^https?:\/\//i.test(x.url || '') ? '지도 열기' : '네이버지도에서 검색'}</a>` : ''}</div></div>`; }).join('')}</div></div>`;
+        <div class="tc"><div class="tt">${x.time ? `<span class="tmk">${esc(x.time)}</span>` : ''}${stay ? '<span class="stg">숙소</span>' : ''}<b>${esc(x.title)}</b>${map ? `<a class="tmap" href="${esc(map)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 ${/^https?:\/\//i.test(x.url || '') ? '지도 열기' : '지도 검색'}</a>` : ''}</div>
+          ${noteOf(x) ? `<div class="tn">${esc(noteOf(x))}</div>` : ''}</div></div>`; }).join('')}</div></div>`;
   }).join('');
   return `<div class="sec" style="margin-top:0"><h2>일정<span>${(t.schedule || []).length}개</span></h2></div><div class="dghint">왼쪽 아이콘을 잡고 끌면 순서와 날짜를 바꿀 수 있어요</div><div class="box tlbox">${body}</div><div style="height:14px"></div>`;
 }
@@ -739,10 +738,11 @@ function tpDraw() {
     <div class="tprow m">${[0, 10, 20, 30, 40, 50].map(m => chip(mm === m, `tpMin(${m})`, pad2(m))).join('')}</div>
     <div class="tprow end"><button type="button" class="tpc clr" onclick="tpSet('')">시간 지우기</button><button type="button" class="tpc done" onclick="tpToggle()">완료</button></div>`;
 }
-const STAY_PH = '예: 301호 · 현관 비번 1234# · 주차 건물 뒤편 무료', NOTE_PH = '예: 주차는 뒷문, 아이들 간식 챙기기';
+const NOTE_PHS = { '🏠': '예: 301호 · 현관 비번 1234# · 주차 건물 뒤편 무료', '🍚': '예: 12시 예약 · 아이 의자 요청 · 주차 가능', '🎡': '예: 입장권 현장 구매 · 아이 키 제한 확인 · 편한 신발', '🛒': '예: 고기 · 상추 · 아이 간식 · 얼음 (하나로마트)', '✨': '예: 준비물, 집합 시간, 이동 방법 등 자유롭게' };
+const notePh = ic => NOTE_PHS[ic] || NOTE_PHS['✨'];
 function scPick(ic, btn) {
   SC.icon = ic; document.querySelectorAll('.scp').forEach(b => b.classList.toggle('on', b === btn));
-  const n = $('#scnote'); if (n) n.placeholder = ic === '🏠' ? STAY_PH : NOTE_PH;
+  const n = $('#scnote'); if (n) n.placeholder = notePh(ic);
 }
 function openSched(tid, id, date) {
   const t = trip(tid), ex = id ? (t.schedule || []).find(x => x.id === id) : null;
@@ -757,7 +757,7 @@ function openSched(tid, id, date) {
       <div class="f"><span>시간 (선택)</span><button type="button" class="in tpbtn" id="tpbtn" onclick="tpToggle()"><span>${tpFmt(SC.time)}</span><i>⌄</i></button></div></div>
     <div id="tp" class="tp" hidden></div>
     <label class="f"><span>제목</span><input class="in" value="${esc(SC.title)}" oninput="SC.title=this.value" placeholder="예: 고래박물관 구경"></label>
-    <label class="f"><span>메모 (선택)</span><textarea class="in" id="scnote" rows="2" oninput="SC.note=this.value" placeholder="${isStay(SC) ? STAY_PH : NOTE_PH}">${esc(SC.note)}</textarea></label>
+    <label class="f"><span>메모 (선택)</span><textarea class="in" id="scnote" rows="2" oninput="SC.note=this.value" placeholder="${notePh(SC.icon)}">${esc(SC.note)}</textarea></label>
     <label class="f"><span>네이버지도 링크 (선택)</span><input class="in" value="${esc(SC.url)}" onchange="lgLink2(this)" placeholder="공유 링크를 붙여 넣기"></label>
     <div class="acts">${ex ? `<button class="btn danger" onclick="delSched()">삭제</button>` : ''}<button class="btn" style="flex:2" onclick="saveSched()">저장</button></div>`);
 }

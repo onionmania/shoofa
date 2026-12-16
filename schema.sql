@@ -150,3 +150,6 @@ create or replace function public.is_member() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from profiles where user_id = auth.uid())
 $$;
+
+-- 일정 타임라인 (여행마다 시간 순서 일정)
+alter table trips add column if not exists schedule jsonb not null default '[]'::jsonb;

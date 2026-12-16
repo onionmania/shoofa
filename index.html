@@ -82,7 +82,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 4px;t
 .photos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:pointer}
 .fab{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:8;box-shadow:0 8px 24px rgba(47,111,94,.35);padding:16px 28px;font-size:17px;border-radius:999px}
-label.f{display:block;margin-bottom:14px}label.f>span{display:block;font-size:13px;color:var(--sub);font-weight:600;margin-bottom:6px}
+label.f,div.f{display:block;margin-bottom:14px}div.f>span{display:block;font-size:13px;color:var(--sub);font-weight:600;margin-bottom:6px}label.f>span{display:block;font-size:13px;color:var(--sub);font-weight:600;margin-bottom:6px}
 .in{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;font-size:16px}
 textarea.in{min-height:80px;resize:vertical}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -226,6 +226,30 @@ textarea.in{min-height:80px;resize:vertical}
 @media (prefers-reduced-motion:reduce){.u030,.u030 *,.u030 *::before,.u030 *::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
 .ptag{color:var(--g);font-weight:700;white-space:nowrap}
 .hero .ptag{color:#fff;opacity:.85;font-size:.6em;font-weight:600;margin-left:4px}
+/* 일정 타임라인 */
+.tlbox{padding:14px 12px 6px}
+.tday{margin-bottom:16px}.tday:last-child{margin-bottom:6px}
+.tdh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.tdchip{display:inline-flex;align-items:baseline;gap:8px;background:var(--o2);color:#b45a1c;font-weight:800;border-radius:999px;padding:6px 14px;font-size:15px}
+.tdchip small{font-weight:700;opacity:.75;font-size:12px}
+.tl{position:relative}
+.ti{position:relative;display:flex;gap:12px;padding-bottom:14px;cursor:pointer}
+.ti::before{content:"";position:absolute;left:20px;top:42px;bottom:-2px;border-left:3px dotted #d9cdb9}
+.ti.last{padding-bottom:4px}.ti.last::before{display:none}
+.dot{flex:0 0 42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:21px;box-shadow:0 2px 0 rgba(0,0,0,.06);border:2.5px solid #fff;outline:2px solid var(--dc,#eee)}
+.c0{--dc:#cfe3f7;background:#e6f1fc}.c1{--dc:#ffd9b8;background:#fff0e0}.c2{--dc:#ffc9d6;background:#ffe9ef}.c3{--dc:#bfe9ee;background:#e0f6f8}.c4{--dc:#d6ecc2;background:#eef8e3}
+.c5{--dc:#e5d4f5;background:#f4ebfb}.c6{--dc:#ffe49b;background:#fff6d6}.c7{--dc:#d7dff0;background:#eceff8}.c8{--dc:#e4e0d6;background:#f3f1ea}.ca{--dc:#ffe0c2;background:#fff4e8}
+.tc{flex:1;min-width:0;background:#fffaf3;border:1.5px solid #f0e6d6;border-radius:6px 16px 16px 16px;padding:9px 12px}
+.ti.auto .tc{background:#fff;border-style:dashed}
+.tt{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}.tt b{font-size:15.5px;letter-spacing:-.02em}
+.tmk{background:var(--ink);color:#fff;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums}
+.tn{color:var(--sub);font-size:13px;margin-top:4px;white-space:pre-wrap}
+.tmap{display:inline-block;margin-top:7px;text-decoration:none;background:var(--g2);color:var(--g);font-weight:700;font-size:12.5px;border-radius:9px;padding:6px 10px}
+.tempty{color:var(--sub);font-size:13px;padding:6px 4px 10px 54px}
+.scpick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
+.scp{border:2px solid transparent;border-radius:14px;padding:6px 0;cursor:pointer;background:var(--bg,#f5f2ec);display:flex;flex-direction:column;align-items:center;gap:1px;font-family:inherit}
+.scp i{font-style:normal;font-size:21px}.scp small{font-size:11px;font-weight:700;color:var(--sub)}
+.scp.on{border-color:var(--ink);background:#fff}
 .lg{background:#fff;border-radius:16px;padding:14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .lg .lt{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .lg .lt b{font-size:16.5px;letter-spacing:-.02em}
@@ -560,7 +584,7 @@ async function togglePaid(tid, k) {
   try { await db.update('trips', tid, { paid: t.paid }); render(); } catch (e) { toast('저장 실패: ' + e.message); }
 }
 function infoTab(t) {
-  let out = lodgingSec(t) + `<div class="box"><div class="sec" style="margin-top:0"><h2>참가 가족<span>${(t.families || []).length}가족 ${tripN(t)}명</span></h2></div>
+  let out = lodgingSec(t) + scheduleSec(t) + `<div class="box"><div class="sec" style="margin-top:0"><h2>참가 가족<span>${(t.families || []).length}가족 ${tripN(t)}명</span></h2></div>
     <div class="chips">${(t.families || []).map(x => `<span class="chip ${x.fid === myFam() ? 'mine' : ''}">${esc(famName(x.fid))} ${x.n}명</span>`).join('')}</div></div>`;
   if (t.album_url) out += `<a class="btn block" style="margin-bottom:12px" href="${esc(t.album_url)}" target="_blank" rel="noopener">📷 구글 포토 공유 앨범 열기</a>`;
   if ((t.photos || []).length) out += `<div class="box"><div class="photos">${t.photos.map((p, i) => `<img src="${p}" onclick="viewPhoto('${t.id}',${i})" alt="">`).join('')}</div></div>`;
@@ -611,6 +635,58 @@ async function delLodging() {
   if (!(await ask(`'${L.name}' 숙소를 삭제할까요?`))) return;
   const t = trip(L.tid), list = (t.lodgings || []).filter(x => x.id !== L.id);
   try { await db.update('trips', t.id, { lodgings: list }); t.lodgings = list; closeSheet(true); L = null; render(); } catch (e) { toast('삭제 실패: ' + e.message); }
+}
+/* ===== 일정 타임라인 (수직선) ===== */
+let SC = null;
+const SCATS = [['🚗', '이동'], ['🍚', '식사'], ['🎡', '놀이'], ['🏊', '물놀이'], ['🛒', '장보기'], ['🌅', '구경'], ['🎟️', '입장'], ['🛏️', '휴식'], ['✨', '기타']];
+const scCls = ic => 'c' + Math.max(0, SCATS.findIndex(x => x[0] === ic));
+const dowK = s => '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()];
+function tripDates(t) { const a = []; for (let d = t.start_date; d <= t.end_date && a.length < 60; d = addDays(d, 1)) a.push(d); return a; }
+function scheduleSec(t) {
+  const items = (t.schedule || []).map(x => ({ ...x, k: x.time || '99:99' }));
+  (t.lodgings || []).forEach(l => {
+    if (l.checkin) items.push({ auto: 'in', lid: l.id, date: l.checkin, icon: '🏠', title: '체크인 · ' + l.name, k: '15:00' });
+    if (l.checkout && l.checkout !== l.checkin) items.push({ auto: 'out', lid: l.id, date: l.checkout, icon: '🧳', title: '체크아웃 · ' + l.name, k: '10:30' });
+  });
+  const base = tripDates(t), days = [...new Set([...base, ...items.map(x => x.date).filter(Boolean)])].sort();
+  const body = days.map(d => {
+    const list = items.filter(x => x.date === d).sort((a, b) => a.k.localeCompare(b.k));
+    const n = base.indexOf(d);
+    return `<div class="tday"><div class="tdh"><span class="tdchip">${n >= 0 ? `🐥 ${n + 1}일차` : '🐥 그 밖의 날'}<small>${md(d)} (${dowK(d)})</small></span><button class="chk" onclick="openSched('${t.id}','','${d}')">+ 일정</button></div>
+      <div class="tl">${list.map((x, i) => `<div class="ti ${i === list.length - 1 ? 'last' : ''} ${x.auto ? 'auto' : ''}" ${x.auto ? `onclick="openLodging('${t.id}','${x.lid}')"` : `onclick="openSched('${t.id}','${x.id}')"`}>
+        <i class="dot ${x.auto ? 'ca' : scCls(x.icon)}">${esc(x.icon)}</i>
+        <div class="tc"><div class="tt">${x.time ? `<span class="tmk">${esc(x.time)}</span>` : ''}<b>${esc(x.title)}</b></div>
+          ${x.note ? `<div class="tn">${esc(x.note)}</div>` : ''}${x.url && /^https?:\/\//i.test(x.url) ? `<a class="tmap" href="${esc(x.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 지도 열기</a>` : ''}</div></div>`).join('') || `<div class="tempty">아직 일정이 없어요 🌱</div>`}</div></div>`;
+  }).join('');
+  return `<div class="sec" style="margin-top:0"><h2>일정<span>${(t.schedule || []).length}개</span></h2></div><div class="box tlbox">${body}</div><div style="height:14px"></div>`;
+}
+function openSched(tid, id, date) {
+  const t = trip(tid), ex = id ? (t.schedule || []).find(x => x.id === id) : null;
+  SC = { tid, ...(ex ? { ...ex } : { id: uid(), date: date || t.start_date, time: '', icon: '🍚', title: '', note: '', url: '' }), _new: !ex };
+  const dates = [...new Set([...tripDates(t), SC.date])].sort();
+  openSheet(`<h3>${ex ? '일정 수정' : '일정 추가'}</h3>
+    <div class="row2"><label class="f"><span>날짜</span><select class="in" onchange="SC.date=this.value">${dates.map(d => `<option value="${d}" ${d === SC.date ? 'selected' : ''}>${md(d)} (${dowK(d)})</option>`).join('')}</select></label>
+      <label class="f"><span>시간 (선택)</span><input type="time" class="in" value="${esc(SC.time)}" onchange="SC.time=this.value"></label></div>
+    <div class="f"><span>어떤 일정이에요?</span><div class="scpick">${SCATS.map(([ic, nm]) => `<button type="button" class="scp ${scCls(ic)} ${SC.icon === ic ? 'on' : ''}" onclick="SC.icon='${ic}';document.querySelectorAll('.scp').forEach(b=>b.classList.toggle('on',b===this))"><i>${ic}</i><small>${nm}</small></button>`).join('')}</div></div>
+    <label class="f"><span>제목</span><input class="in" value="${esc(SC.title)}" oninput="SC.title=this.value" placeholder="예: 고래박물관 구경"></label>
+    <label class="f"><span>메모 (선택)</span><textarea class="in" rows="2" oninput="SC.note=this.value" placeholder="예: 주차는 뒷문, 아이들 간식 챙기기">${esc(SC.note)}</textarea></label>
+    <label class="f"><span>네이버지도 링크 (선택)</span><input class="in" value="${esc(SC.url)}" onchange="lgLink2(this)" placeholder="공유 링크를 붙여 넣기"></label>
+    <div class="acts">${ex ? `<button class="btn danger" onclick="delSched()">삭제</button>` : ''}<button class="btn" style="flex:2" onclick="saveSched()">저장</button></div>`);
+}
+function lgLink2(inp) { const m = inp.value.match(/https?:\/\/[^\s]+/); SC.url = m ? m[0] : inp.value.trim(); if (m) inp.value = m[0]; }
+async function putSched(t, list, okMsg) {
+  try { await db.update('trips', t.id, { schedule: list }); t.schedule = list; closeSheet(true); SC = null; render(); if (okMsg) toast(okMsg); }
+  catch (e) { toast(/schedule/.test(e.message || '') ? '일정 칸이 아직 DB에 없어요. schema.sql 맨 아래 한 줄을 먼저 실행해 주세요' : '저장 실패: ' + e.message); }
+}
+async function saveSched() {
+  if (!(SC.title || '').trim()) return toast('제목을 입력해 주세요');
+  const t = trip(SC.tid), row = { id: SC.id, date: SC.date, time: SC.time || '', icon: SC.icon, title: SC.title.trim(), note: (SC.note || '').trim(), url: (SC.url || '').trim() };
+  const list = [...(t.schedule || [])], i = list.findIndex(x => x.id === row.id); if (i >= 0) list[i] = row; else list.push(row);
+  await putSched(t, list, '저장했어요');
+}
+async function delSched() {
+  if (!(await ask(`'${SC.title}' 일정을 삭제할까요?`))) return;
+  const t = trip(SC.tid); await putSched(t, (t.schedule || []).filter(x => x.id !== SC.id));
 }
 function viewPhoto(tid, i) { openSheet(`<img src="${trip(tid).photos[i]}" style="width:100%;border-radius:12px">`); }
 
@@ -852,7 +928,7 @@ async function saveTrip() {
   if (!F.title.trim()) return toast('여행 이름을 입력해 주세요');
   if (F.end_date < F.start_date) return toast('종료일이 시작일보다 빨라요');
   if (!F.families.length) return toast('참가 가족을 골라 주세요');
-  const row = { ...F }; Object.keys(row).filter(k => k[0] === '_').forEach(k => delete row[k]); if (F._for !== 'new') delete row.lodgings;
+  const row = { ...F }; Object.keys(row).filter(k => k[0] === '_').forEach(k => delete row[k]); if (F._for !== 'new') { delete row.lodgings; delete row.schedule; }
   try { const saved = await db.save('trips', row); const i = S.trips.findIndex(x => x.id === saved.id); if (i >= 0) S.trips[i] = saved; else S.trips.push(saved);
     F = null; toast('저장했어요'); location.hash = '#/trip/' + saved.id; } catch (e) { toast('저장 실패: ' + e.message); }
 }
@@ -1014,6 +1090,7 @@ function seedDemo() {
   const ex = []; const mk = (t, title, category, amount, payerIdx, mode, skip = [], day = 0) => {
     const tg = t.families.filter((x, i) => !skip.includes(i)); ex.push({ id: uid(), trip_id: t.id, title, category, amount, payer: t.families[payerIdx].fid, mode, targets: tg, spent_on: addDays(t.start_date, day), updated_by: famName(t.families[payerIdx].fid), updated_at: new Date().toISOString(), history: [] }); };
   S.families = fams;
+  trips[0].schedule = [{ id: uid(), date: trips[0].start_date, time: '10:00', icon: '🚗', title: '집 앞에서 출발', note: '휴게소에서 간식 사기', url: '' }, { id: uid(), date: trips[0].start_date, time: '12:30', icon: '🍚', title: '막국수 점심', note: '', url: '' }, { id: uid(), date: trips[0].start_date, time: '14:00', icon: '🎡', title: '레일바이크', note: '슈팅 주니어는 안전벨트 꼭!', url: '' }, { id: uid(), date: addDays(trips[0].start_date, 1), time: '09:30', icon: '🌅', title: '양떼목장 구경', note: '', url: '' }, { id: uid(), date: addDays(trips[0].start_date, 1), time: '18:00', icon: '🛒', title: '고기 장보기', note: '', url: '' }];
   mk(trips[0], '글램핑장 2박', '숙소', 1350000, 0, 'family'); mk(trips[0], '이마트 장보기', '장보기', 486000, 2, 'person'); mk(trips[0], '레일바이크', '입장료', 260000, 4, 'person', [7, 8], 1);
   mk(trips[1], '펜션', '숙소', 1980000, 1, 'family'); mk(trips[1], '하나로마트', '장보기', 612000, 3, 'person', [], 1); mk(trips[1], '갯벌 체험', '입장료', 330000, 5, 'person', [2, 6, 10], 1);
   mk(trips[2], '평창 펜션', '숙소', 1600000, 0, 'family'); mk(trips[2], '장보기', '장보기', 438000, 1, 'person'); mk(trips[2], '눈썰매장', '입장료', 252000, 3, 'person', [4, 9], 1);

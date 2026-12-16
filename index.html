@@ -279,6 +279,14 @@ textarea.in{min-height:80px;resize:vertical}
 .stg{background:var(--g2);color:var(--g);font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px}
 .tnn{color:var(--sub);font-size:12.5px;font-weight:700}
 .tbk{margin-top:8px;background:var(--bg);border-radius:10px;padding:8px 10px}.tbk summary{font-size:13px;font-weight:700;cursor:pointer}
+.dot{touch-action:none;cursor:grab;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.ti{-webkit-user-select:none;user-select:none}
+.dghint{color:var(--sub);font-size:12px;margin:-4px 2px 8px}
+.ti.ph{opacity:.28}.ti.ph .tc{border-style:dashed}
+.ti.fl{position:fixed;z-index:60;margin:0;padding-bottom:0;pointer-events:none;transform:scale(1.03);transform-origin:50% 50%;filter:drop-shadow(0 14px 18px rgba(0,0,0,.22));background:rgba(255,255,255,.01);transition:none}
+.ti.fl::before{display:none}.ti.fl.drop{transform:scale(1);filter:drop-shadow(0 2px 4px rgba(0,0,0,.12))}
+body.dging{cursor:grabbing;-webkit-user-select:none;user-select:none}
+.tl{touch-action:pan-y}
 </style>
 </head>
 <body>
@@ -605,21 +613,90 @@ const isStay = x => x.icon === '🏠';
 const scMap = x => /^https?:\/\//i.test(x.url || '') ? x.url : (isStay(x) ? 'https://map.naver.com/p/search/' + encodeURIComponent(x.title || '') : '');
 const nightsOf = x => x.out ? Math.round((new Date(x.out) - new Date(x.date)) / 86400000) : 0;
 function scheduleSec(t) {
-  const items = (t.schedule || []).map(x => ({ ...x, k: x.time || (isStay(x) ? '15:00' : '99:99') }));
-  (t.schedule || []).filter(x => isStay(x) && x.out && x.out > x.date).forEach(x => items.push({ auto: 'out', sid: x.id, date: x.out, icon: '🧳', title: '체크아웃 · ' + x.title, k: '10:30' }));
-  const base = tripDates(t), days = [...new Set([...base, ...items.map(x => x.date).filter(Boolean)])].sort();
+  const items = (t.schedule || []).map(x => ({ ...x }));
+  const autos = (t.schedule || []).filter(x => isStay(x) && x.out && x.out > x.date).map(x => ({ auto: 'out', sid: x.id, date: x.out, icon: '🧳', title: '체크아웃 · ' + x.title }));
+  const base = tripDates(t), days = [...new Set([...base, ...items.concat(autos).map(x => x.date).filter(Boolean)])].sort();
   const body = days.map(d => {
-    const list = items.filter(x => x.date === d).sort((a, b) => a.k.localeCompare(b.k));
+    const list = autos.filter(x => x.date === d).concat(items.filter(x => x.date === d));
     const n = base.indexOf(d);
-    return `<div class="tday"><div class="tdh"><span class="tdchip">${n >= 0 ? `🐥 ${n + 1}일차` : '🐥 그 밖의 날'}<small>${md(d)} (${dowK(d)})</small></span><button class="chk" onclick="openSched('${t.id}','','${d}')">+ 일정</button></div>
-      <div class="tl">${list.map((x, i) => { const stay = !x.auto && isStay(x), map = x.auto ? '' : scMap(x); return `<div class="ti ${i === list.length - 1 ? 'last' : ''} ${x.auto ? 'auto' : ''}" onclick="openSched('${t.id}','${x.auto ? x.sid : x.id}')">
-        <i class="dot ${x.auto ? 'ca' : scCls(x.icon)}">${esc(x.icon)}</i>
+    return `<div class="tday" data-d="${d}"><div class="tdh"><span class="tdchip">${n >= 0 ? `🐥 ${n + 1}일차` : '🐥 그 밖의 날'}<small>${md(d)} (${dowK(d)})</small></span><button class="chk" onclick="openSched('${t.id}','','${d}')">+ 일정</button></div>
+      <div class="tl"><div class="tempty" ${list.length ? 'hidden' : ''}>아직 일정이 없어요 🌱</div>${list.map((x, i) => { const stay = !x.auto && isStay(x), map = x.auto ? '' : scMap(x); return `<div class="ti ${i === list.length - 1 ? 'last' : ''} ${x.auto ? 'auto' : ''}" data-id="${x.auto ? '' : x.id}" onclick="if(window._nc)return;openSched('${t.id}','${x.auto ? x.sid : x.id}')">
+        <i class="dot ${x.auto ? 'ca' : scCls(x.icon)}" ${x.auto ? '' : `onpointerdown="dgStart(event,'${t.id}')" title="잡고 끌어서 순서 바꾸기"`}>${esc(x.icon)}</i>
         <div class="tc"><div class="tt">${x.time ? `<span class="tmk">${esc(x.time)}</span>` : ''}${stay ? '<span class="stg">숙소</span>' : ''}<b>${esc(x.title)}</b>${stay && nightsOf(x) ? `<span class="tnn">${nightsOf(x)}박</span>` : ''}</div>
           ${x.note ? `<div class="tn">${esc(x.note)}</div>` : ''}${stay && x.rooms ? `<div class="tn"><b style="font-weight:700">객실 · 배정</b>\n${esc(x.rooms)}</div>` : ''}
           ${stay && x.booking ? `<details onclick="event.stopPropagation()" class="tbk"><summary>예약 · 출입 정보</summary><div class="tn">${esc(x.booking)}</div></details>` : ''}
-          ${map ? `<a class="tmap" href="${esc(map)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 ${/^https?:\/\//i.test(x.url || '') ? '지도 열기' : '네이버지도에서 검색'}</a>` : ''}</div></div>`; }).join('') || `<div class="tempty">아직 일정이 없어요 🌱</div>`}</div></div>`;
+          ${map ? `<a class="tmap" href="${esc(map)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 ${/^https?:\/\//i.test(x.url || '') ? '지도 열기' : '네이버지도에서 검색'}</a>` : ''}</div></div>`; }).join('')}</div></div>`;
   }).join('');
-  return `<div class="sec" style="margin-top:0"><h2>일정<span>${(t.schedule || []).length}개</span></h2></div><div class="box tlbox">${body}</div><div style="height:14px"></div>`;
+  return `<div class="sec" style="margin-top:0"><h2>일정<span>${(t.schedule || []).length}개</span></h2></div><div class="dghint">왼쪽 아이콘을 잡고 끌면 순서와 날짜를 바꿀 수 있어요</div><div class="box tlbox">${body}</div><div style="height:14px"></div>`;
+}
+/* ===== 일정 끌어서 순서 바꾸기 ===== */
+let DG = null;
+function dgStart(e, tid) {
+  if (DG || (e.button != null && e.button > 0)) return;
+  const ti = e.currentTarget.closest('.ti'); if (!ti || ti.classList.contains('auto')) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = ti.getBoundingClientRect(), fl = ti.cloneNode(true);
+  fl.removeAttribute('onclick'); fl.classList.add('fl'); fl.classList.remove('last');
+  fl.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`;
+  document.body.appendChild(fl); ti.classList.add('ph');
+  document.body.classList.add('dging');
+  try { navigator.vibrate && navigator.vibrate(12); } catch (_) {}
+  DG = { tid, ti, fl, oy: e.clientY - r.top, y: e.clientY, moved: false };
+  window.addEventListener('pointermove', dgMove, { passive: false });
+  window.addEventListener('pointerup', dgEnd); window.addEventListener('pointercancel', dgEnd);
+  DG.raf = requestAnimationFrame(dgLoop);
+}
+function dgMove(e) { if (!DG) return; e.preventDefault(); DG.y = e.clientY; DG.fl.style.top = (e.clientY - DG.oy) + 'px'; if (Math.abs(e.clientY - DG.oy) >= 0) DG.moved = true; dgPlace(); }
+function dgLoop() {
+  if (!DG) return;
+  const y = DG.y, h = innerHeight; let dy = 0;
+  if (y < 90) dy = -Math.ceil((90 - y) / 6); else if (y > h - 90) dy = Math.ceil((y - (h - 90)) / 6);
+  if (dy) { scrollBy(0, dy); dgPlace(); }
+  DG.raf = requestAnimationFrame(dgLoop);
+}
+function dgFix() {
+  document.querySelectorAll('.tl').forEach(tl => {
+    const its = [...tl.querySelectorAll('.ti')]; its.forEach((x, i) => x.classList.toggle('last', i === its.length - 1));
+    const em = tl.querySelector('.tempty'); if (em) em.hidden = its.length > 0;
+  });
+}
+function dgPlace() {
+  const y = DG.y, days = [...document.querySelectorAll('.tday')];
+  const day = days.find(d => y < d.getBoundingClientRect().bottom) || days[days.length - 1]; if (!day) return;
+  const tl = day.querySelector('.tl'), sibs = [...tl.querySelectorAll('.ti:not(.auto)')].filter(x => x !== DG.ti);
+  let before = null; for (const s of sibs) { const r = s.getBoundingClientRect(); if (y < r.top + r.height / 2) { before = s; break; } }
+  const same = DG.ti.parentNode === tl && (before ? DG.ti.nextElementSibling === before : !DG.ti.nextElementSibling);
+  if (same) return;
+  const els = [...document.querySelectorAll('.tl .ti')].filter(x => x !== DG.ti), first = new Map(els.map(x => [x, x.getBoundingClientRect().top]));
+  if (before) tl.insertBefore(DG.ti, before); else tl.appendChild(DG.ti);
+  dgFix();
+  els.forEach(x => { const d = first.get(x) - x.getBoundingClientRect().top; if (d) { x.style.transition = 'none'; x.style.transform = `translateY(${d}px)`; } });
+  void document.body.offsetHeight;
+  els.forEach(x => { if (x.style.transform) { x.style.transition = 'transform .24s cubic-bezier(.2,.8,.2,1)'; x.style.transform = ''; } });
+}
+function dgEnd() {
+  if (!DG) return; const D = DG; DG = null;
+  cancelAnimationFrame(D.raf);
+  window.removeEventListener('pointermove', dgMove); window.removeEventListener('pointerup', dgEnd); window.removeEventListener('pointercancel', dgEnd);
+  window._nc = true; setTimeout(() => { window._nc = false; }, 350);
+  const r = D.ti.getBoundingClientRect();
+  D.fl.style.transition = 'left .2s ease, top .2s cubic-bezier(.2,.8,.2,1), transform .2s ease, box-shadow .2s ease';
+  D.fl.style.left = r.left + 'px'; D.fl.style.top = r.top + 'px'; D.fl.classList.add('drop');
+  setTimeout(async () => {
+    D.fl.remove(); D.ti.classList.remove('ph'); document.body.classList.remove('dging');
+    const t = trip(D.tid); if (!t) return;
+    const byId = new Map((t.schedule || []).map(x => [x.id, x])), out = [];
+    document.querySelectorAll('.tday').forEach(dd => dd.querySelectorAll('.ti:not(.auto)').forEach(el => {
+      const x = byId.get(el.dataset.id); if (!x) return; const nx = { ...x, date: dd.dataset.d };
+      if (isStay(x) && x.date !== nx.date) nx.out = addDays(nx.date, Math.max(1, nightsOf(x)));
+      out.push(nx);
+    }));
+    const sig = a => JSON.stringify(a.map(x => [x.id, x.date])), old = t.schedule || [];
+    if (out.length !== old.length || sig(out) === sig(old)) { render(); return; }
+    t.schedule = out; render();
+    try { await db.update('trips', t.id, { schedule: out }); }
+    catch (e) { t.schedule = old; render(); toast(/schedule/.test(e.message || '') ? '일정 칸이 아직 DB에 없어요' : '순서 저장 실패: ' + e.message); }
+  }, 210);
 }
 function scOutOpts() {
   const opts = []; for (let i = 1; i <= 14; i++) { const d = addDays(SC.date, i); opts.push(`<option value="${d}" ${d === SC.out ? 'selected' : ''}>${md(d)} (${dowK(d)}) · ${i}박</option>`); }
@@ -657,7 +734,11 @@ async function saveSched() {
   if (!(SC.title || '').trim()) return toast('제목을 입력해 주세요');
   const t = trip(SC.tid), row = { id: SC.id, date: SC.date, time: SC.time || '', icon: SC.icon, title: SC.title.trim(), note: (SC.note || '').trim(), url: (SC.url || '').trim() };
   if (isStay(row)) { if (!SC.out || SC.out <= SC.date) return toast('체크아웃은 체크인 다음 날부터 고를 수 있어요'); Object.assign(row, { out: SC.out, rooms: (SC.rooms || '').trim(), booking: (SC.booking || '').trim() }); }
-  const list = [...(t.schedule || [])], i = list.findIndex(x => x.id === row.id); if (i >= 0) list[i] = row; else list.push(row);
+  const list = [...(t.schedule || [])], i = list.findIndex(x => x.id === row.id), old = i >= 0 ? list[i] : null;
+  if (old && old.date === row.date && (old.time || '') === (row.time || '')) list[i] = row;
+  else { if (i >= 0) list.splice(i, 1); const kk = x => x.time || (isStay(x) ? '15:00' : '99:99'), k = kk(row);
+    let at = list.length, last = -1; list.forEach((x, j) => { if (x.date === row.date) { last = j; if (at === list.length && kk(x) > k && k !== '99:99') at = j; } });
+    if (at === list.length && last >= 0) at = last + 1; list.splice(at, 0, row); }
   await putSched(t, list, '저장했어요');
 }
 async function delSched() {

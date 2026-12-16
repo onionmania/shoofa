@@ -238,7 +238,7 @@ textarea.in{min-height:80px;resize:vertical}
 .ti.last{padding-bottom:4px}.ti.last::before{display:none}
 .dot{flex:0 0 42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:21px;box-shadow:0 2px 0 rgba(0,0,0,.06);border:2.5px solid #fff;outline:2px solid var(--dc,#eee)}
 .c0{--dc:#cfe3f7;background:#e6f1fc}.c1{--dc:#ffd9b8;background:#fff0e0}.c2{--dc:#ffc9d6;background:#ffe9ef}.c3{--dc:#bfe9ee;background:#e0f6f8}.c4{--dc:#d6ecc2;background:#eef8e3}
-.c5{--dc:#e5d4f5;background:#f4ebfb}.c6{--dc:#ffe49b;background:#fff6d6}.c7{--dc:#d7dff0;background:#eceff8}.c8{--dc:#e4e0d6;background:#f3f1ea}.ca{--dc:#ffe0c2;background:#fff4e8}
+.c9{--dc:#ffe0c2;background:#fff4e8}.c5{--dc:#e5d4f5;background:#f4ebfb}.c6{--dc:#ffe49b;background:#fff6d6}.c7{--dc:#d7dff0;background:#eceff8}.c8{--dc:#e4e0d6;background:#f3f1ea}.ca{--dc:#ffe0c2;background:#fff4e8}
 .tc{flex:1;min-width:0;background:#fffaf3;border:1.5px solid #f0e6d6;border-radius:6px 16px 16px 16px;padding:9px 12px}
 .ti.auto .tc{background:#fff;border-style:dashed}
 .tt{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}.tt b{font-size:15.5px;letter-spacing:-.02em}
@@ -276,6 +276,9 @@ textarea.in{min-height:80px;resize:vertical}
 @keyframes kbpop{from{transform:scale(.55);opacity:0}}
 @media (prefers-reduced-motion:reduce){.kb.pop{animation:none}}
 .ibtn.ic{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit}
+.stg{background:var(--g2);color:var(--g);font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px}
+.tnn{color:var(--sub);font-size:12.5px;font-weight:700}
+.tbk{margin-top:8px;background:var(--bg);border-radius:10px;padding:8px 10px}.tbk summary{font-size:13px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
@@ -584,7 +587,7 @@ async function togglePaid(tid, k) {
   try { await db.update('trips', tid, { paid: t.paid }); render(); } catch (e) { toast('저장 실패: ' + e.message); }
 }
 function infoTab(t) {
-  let out = lodgingSec(t) + scheduleSec(t) + `<div class="box"><div class="sec" style="margin-top:0"><h2>참가 가족<span>${(t.families || []).length}가족 ${tripN(t)}명</span></h2></div>
+  let out = scheduleSec(t) + `<div class="box"><div class="sec" style="margin-top:0"><h2>참가 가족<span>${(t.families || []).length}가족 ${tripN(t)}명</span></h2></div>
     <div class="chips">${(t.families || []).map(x => `<span class="chip ${x.fid === myFam() ? 'mine' : ''}">${esc(famName(x.fid))} ${x.n}명</span>`).join('')}</div></div>`;
   if (t.album_url) out += `<a class="btn block" style="margin-bottom:12px" href="${esc(t.album_url)}" target="_blank" rel="noopener">📷 구글 포토 공유 앨범 열기</a>`;
   if ((t.photos || []).length) out += `<div class="box"><div class="photos">${t.photos.map((p, i) => `<img src="${p}" onclick="viewPhoto('${t.id}',${i})" alt="">`).join('')}</div></div>`;
@@ -592,83 +595,55 @@ function infoTab(t) {
   if (!t.album_url && !(t.photos || []).length && !t.memo) out += `<div class="empty">편집에서 앨범 링크와 대표 사진을 넣어 보세요<br><br><a class="btn sm" href="#/trip/${t.id}/edit">편집하기</a></div>`;
   return out;
 }
-/* ===== 숙소 카드 ===== */
-let L = null;
-const lgUrl = l => /^https?:\/\//i.test(l.url || '') ? l.url : '';
-const lgMap = l => lgUrl(l) || ('https://map.naver.com/p/search/' + encodeURIComponent(l.name || ''));
-function lgNights(l) { const n = Math.round((new Date(l.checkout) - new Date(l.checkin)) / 86400000); return n > 0 ? ` · ${n}박` : ''; }
-function lodgingSec(t) {
-  const list = [...(t.lodgings || [])].sort((a, b) => (a.checkin || '').localeCompare(b.checkin || ''));
-  return `<div class="sec" style="margin-top:0"><h2>숙소<span>${list.length}곳</span></h2><button class="btn sm" onclick="openLodging('${t.id}')">+ 숙소 추가</button></div>
-    ${list.map(l => `<div class="lg"><div class="lt"><div><b>🏠 ${esc(l.name)}</b><div class="ld">${l.checkin ? esc(fmtD(l.checkin)) + ' → ' + esc(md(l.checkout || l.checkin)) + lgNights(l) : ''}</div></div>
-      <button class="chk" onclick="openLodging('${t.id}','${l.id}')">수정</button></div>
-      <div class="lm"><a href="${esc(lgMap(l))}" target="_blank" rel="noopener">📍 ${lgUrl(l) ? '네이버지도 열기' : '네이버지도에서 검색'}</a></div>
-      ${l.rooms ? `<div class="ln"><small>객실 · 배정</small>${esc(l.rooms)}</div>` : ''}
-      ${l.booking ? `<details><summary>예약 · 출입 정보</summary><div class="ln">${esc(l.booking)}</div></details>` : ''}</div>`).join('')
-      || '<div class="empty" style="padding:18px">머문 숙소를 추가해 보세요<br><small>네이버지도 공유 링크를 붙여 넣으면 길찾기가 바로 열려요</small></div>'}
-    <div style="height:14px"></div>`;
-}
-function openLodging(tid, id) {
-  const t = trip(tid), ex = id ? (t.lodgings || []).find(x => x.id === id) : null;
-  L = { tid, ...(ex ? { ...ex } : { id: uid(), name: '', url: '', checkin: t.start_date, checkout: t.end_date, rooms: '', booking: '' }), _new: !ex };
-  openSheet(`<h3>${ex ? '숙소 수정' : '숙소 추가'}</h3>
-    <label class="f"><span>숙소 이름</span><input class="in" id="lgname" value="${esc(L.name)}" oninput="L.name=this.value" placeholder="예: 울산 바다뷰 펜션"></label>
-    <label class="f"><span>네이버지도 링크 (선택)</span><input class="in" value="${esc(L.url)}" onchange="lgLink(this)" placeholder="네이버지도 '공유'로 복사한 링크를 붙여 넣기"></label>
-    <div class="row2"><label class="f"><span>체크인</span><input type="date" class="in" value="${L.checkin}" onchange="L.checkin=this.value;if(L.checkout<L.checkin){L.checkout=L.checkin;this.closest('.row2').querySelectorAll('input')[1].value=L.checkout}"></label>
-      <label class="f"><span>체크아웃</span><input type="date" class="in" value="${L.checkout}" onchange="L.checkout=this.value"></label></div>
-    <label class="f"><span>객실 · 배정 메모 (선택)</span><textarea class="in" rows="3" oninput="L.rooms=this.value" placeholder="예: 301호 김민수네, 302호 박준호네">${esc(L.rooms)}</textarea></label>
-    <label class="f"><span>예약 · 출입 정보 (선택)</span><textarea class="in" rows="3" oninput="L.booking=this.value" placeholder="예약자, 예약번호, 출입 비밀번호 등">${esc(L.booking)}</textarea></label>
-    <div class="acts">${ex ? `<button class="btn danger" onclick="delLodging()">삭제</button>` : ''}<button class="btn" style="flex:2" onclick="saveLodging()">저장</button></div>`);
-}
-function lgLink(inp) {
-  const m = inp.value.match(/https?:\/\/[^\s]+/);
-  L.url = m ? m[0] : inp.value.trim(); if (m) inp.value = m[0];
-}
-async function saveLodging() {
-  if (!(L.name || '').trim()) return toast('숙소 이름을 입력해 주세요');
-  if (L.checkout < L.checkin) return toast('체크아웃이 체크인보다 빨라요');
-  const t = trip(L.tid), row = { id: L.id, name: L.name.trim(), url: (L.url || '').trim(), checkin: L.checkin, checkout: L.checkout, rooms: (L.rooms || '').trim(), booking: (L.booking || '').trim() };
-  const list = [...(t.lodgings || [])], i = list.findIndex(x => x.id === row.id); if (i >= 0) list[i] = row; else list.push(row);
-  try { const saved = await db.update('trips', t.id, { lodgings: list }); t.lodgings = list; closeSheet(true); L = null; render(); toast('저장했어요'); } catch (e) { toast('저장 실패: ' + e.message); }
-}
-async function delLodging() {
-  if (!(await ask(`'${L.name}' 숙소를 삭제할까요?`))) return;
-  const t = trip(L.tid), list = (t.lodgings || []).filter(x => x.id !== L.id);
-  try { await db.update('trips', t.id, { lodgings: list }); t.lodgings = list; closeSheet(true); L = null; render(); } catch (e) { toast('삭제 실패: ' + e.message); }
-}
 /* ===== 일정 타임라인 (수직선) ===== */
 let SC = null;
-const SCATS = [['🚗', '이동'], ['🍚', '식사'], ['🎡', '놀이'], ['🏊', '물놀이'], ['🛒', '장보기'], ['🌅', '구경'], ['🎟️', '입장'], ['🛏️', '휴식'], ['✨', '기타']];
+const SCATS = [['🏠', '숙소'], ['🚗', '이동'], ['🍚', '식사'], ['🎡', '놀이'], ['🏊', '물놀이'], ['🛒', '장보기'], ['🌅', '구경'], ['🎟️', '입장'], ['🛏️', '휴식'], ['✨', '기타']];
 const scCls = ic => 'c' + Math.max(0, SCATS.findIndex(x => x[0] === ic));
 const dowK = s => '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()];
 function tripDates(t) { const a = []; for (let d = t.start_date; d <= t.end_date && a.length < 60; d = addDays(d, 1)) a.push(d); return a; }
+const isStay = x => x.icon === '🏠';
+const scMap = x => /^https?:\/\//i.test(x.url || '') ? x.url : (isStay(x) ? 'https://map.naver.com/p/search/' + encodeURIComponent(x.title || '') : '');
+const nightsOf = x => x.out ? Math.round((new Date(x.out) - new Date(x.date)) / 86400000) : 0;
 function scheduleSec(t) {
-  const items = (t.schedule || []).map(x => ({ ...x, k: x.time || '99:99' }));
-  (t.lodgings || []).forEach(l => {
-    if (l.checkin) items.push({ auto: 'in', lid: l.id, date: l.checkin, icon: '🏠', title: '체크인 · ' + l.name, k: '15:00' });
-    if (l.checkout && l.checkout !== l.checkin) items.push({ auto: 'out', lid: l.id, date: l.checkout, icon: '🧳', title: '체크아웃 · ' + l.name, k: '10:30' });
-  });
+  const items = (t.schedule || []).map(x => ({ ...x, k: x.time || (isStay(x) ? '15:00' : '99:99') }));
+  (t.schedule || []).filter(x => isStay(x) && x.out && x.out > x.date).forEach(x => items.push({ auto: 'out', sid: x.id, date: x.out, icon: '🧳', title: '체크아웃 · ' + x.title, k: '10:30' }));
   const base = tripDates(t), days = [...new Set([...base, ...items.map(x => x.date).filter(Boolean)])].sort();
   const body = days.map(d => {
     const list = items.filter(x => x.date === d).sort((a, b) => a.k.localeCompare(b.k));
     const n = base.indexOf(d);
     return `<div class="tday"><div class="tdh"><span class="tdchip">${n >= 0 ? `🐥 ${n + 1}일차` : '🐥 그 밖의 날'}<small>${md(d)} (${dowK(d)})</small></span><button class="chk" onclick="openSched('${t.id}','','${d}')">+ 일정</button></div>
-      <div class="tl">${list.map((x, i) => `<div class="ti ${i === list.length - 1 ? 'last' : ''} ${x.auto ? 'auto' : ''}" ${x.auto ? `onclick="openLodging('${t.id}','${x.lid}')"` : `onclick="openSched('${t.id}','${x.id}')"`}>
+      <div class="tl">${list.map((x, i) => { const stay = !x.auto && isStay(x), map = x.auto ? '' : scMap(x); return `<div class="ti ${i === list.length - 1 ? 'last' : ''} ${x.auto ? 'auto' : ''}" onclick="openSched('${t.id}','${x.auto ? x.sid : x.id}')">
         <i class="dot ${x.auto ? 'ca' : scCls(x.icon)}">${esc(x.icon)}</i>
-        <div class="tc"><div class="tt">${x.time ? `<span class="tmk">${esc(x.time)}</span>` : ''}<b>${esc(x.title)}</b></div>
-          ${x.note ? `<div class="tn">${esc(x.note)}</div>` : ''}${x.url && /^https?:\/\//i.test(x.url) ? `<a class="tmap" href="${esc(x.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 지도 열기</a>` : ''}</div></div>`).join('') || `<div class="tempty">아직 일정이 없어요 🌱</div>`}</div></div>`;
+        <div class="tc"><div class="tt">${x.time ? `<span class="tmk">${esc(x.time)}</span>` : ''}${stay ? '<span class="stg">숙소</span>' : ''}<b>${esc(x.title)}</b>${stay && nightsOf(x) ? `<span class="tnn">${nightsOf(x)}박</span>` : ''}</div>
+          ${x.note ? `<div class="tn">${esc(x.note)}</div>` : ''}${stay && x.rooms ? `<div class="tn"><b style="font-weight:700">객실 · 배정</b>\n${esc(x.rooms)}</div>` : ''}
+          ${stay && x.booking ? `<details onclick="event.stopPropagation()" class="tbk"><summary>예약 · 출입 정보</summary><div class="tn">${esc(x.booking)}</div></details>` : ''}
+          ${map ? `<a class="tmap" href="${esc(map)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 ${/^https?:\/\//i.test(x.url || '') ? '지도 열기' : '네이버지도에서 검색'}</a>` : ''}</div></div>`; }).join('') || `<div class="tempty">아직 일정이 없어요 🌱</div>`}</div></div>`;
   }).join('');
   return `<div class="sec" style="margin-top:0"><h2>일정<span>${(t.schedule || []).length}개</span></h2></div><div class="box tlbox">${body}</div><div style="height:14px"></div>`;
 }
+function scOutOpts() {
+  const opts = []; for (let i = 1; i <= 14; i++) { const d = addDays(SC.date, i); opts.push(`<option value="${d}" ${d === SC.out ? 'selected' : ''}>${md(d)} (${dowK(d)}) · ${i}박</option>`); }
+  return opts.join('');
+}
+function scDate(v) { SC.date = v; if (!SC.out || SC.out <= SC.date) SC.out = addDays(SC.date, 1); const o = $('#scout'); if (o) o.innerHTML = scOutOpts(); }
+function scPick(ic, btn) {
+  SC.icon = ic; document.querySelectorAll('.scp').forEach(b => b.classList.toggle('on', b === btn));
+  const f = $('#stayf'); if (f) { f.hidden = ic !== '🏠'; if (ic === '🏠' && (!SC.out || SC.out <= SC.date)) { SC.out = addDays(SC.date, 1); $('#scout').innerHTML = scOutOpts(); } }
+}
 function openSched(tid, id, date) {
   const t = trip(tid), ex = id ? (t.schedule || []).find(x => x.id === id) : null;
-  SC = { tid, ...(ex ? { ...ex } : { id: uid(), date: date || t.start_date, time: '', icon: '🍚', title: '', note: '', url: '' }), _new: !ex };
+  SC = { tid, ...(ex ? { ...ex } : { id: uid(), date: date || t.start_date, time: '', icon: '🍚', title: '', note: '', url: '', out: '', rooms: '', booking: '' }), _new: !ex };
+  if (isStay(SC) && !SC.out) SC.out = addDays(SC.date, 1);
   const dates = [...new Set([...tripDates(t), SC.date])].sort();
   openSheet(`<h3>${ex ? '일정 수정' : '일정 추가'}</h3>
-    <div class="row2"><label class="f"><span>날짜</span><select class="in" onchange="SC.date=this.value">${dates.map(d => `<option value="${d}" ${d === SC.date ? 'selected' : ''}>${md(d)} (${dowK(d)})</option>`).join('')}</select></label>
+    <div class="f"><span>어떤 일정이에요?</span><div class="scpick">${SCATS.map(([ic, nm]) => `<button type="button" class="scp ${scCls(ic)} ${SC.icon === ic ? 'on' : ''}" onclick="scPick('${ic}',this)"><i>${ic}</i><small>${nm}</small></button>`).join('')}</div></div>
+    <div class="row2"><label class="f"><span>날짜</span><select class="in" onchange="scDate(this.value)">${dates.map(d => `<option value="${d}" ${d === SC.date ? 'selected' : ''}>${md(d)} (${dowK(d)})</option>`).join('')}</select></label>
       <label class="f"><span>시간 (선택)</span><input type="time" class="in" value="${esc(SC.time)}" onchange="SC.time=this.value"></label></div>
-    <div class="f"><span>어떤 일정이에요?</span><div class="scpick">${SCATS.map(([ic, nm]) => `<button type="button" class="scp ${scCls(ic)} ${SC.icon === ic ? 'on' : ''}" onclick="SC.icon='${ic}';document.querySelectorAll('.scp').forEach(b=>b.classList.toggle('on',b===this))"><i>${ic}</i><small>${nm}</small></button>`).join('')}</div></div>
     <label class="f"><span>제목</span><input class="in" value="${esc(SC.title)}" oninput="SC.title=this.value" placeholder="예: 고래박물관 구경"></label>
+    <div id="stayf" ${isStay(SC) ? '' : 'hidden'}>
+      <label class="f"><span>체크아웃</span><select class="in" id="scout" onchange="SC.out=this.value">${scOutOpts()}</select></label>
+      <label class="f"><span>객실 · 배정 메모 (선택)</span><textarea class="in" rows="2" oninput="SC.rooms=this.value" placeholder="예: 301호 김민수네, 302호 박준호네">${esc(SC.rooms || '')}</textarea></label>
+      <label class="f"><span>예약 · 출입 정보 (선택)</span><textarea class="in" rows="2" oninput="SC.booking=this.value" placeholder="예약자, 예약번호, 출입 비밀번호 등">${esc(SC.booking || '')}</textarea></label></div>
     <label class="f"><span>메모 (선택)</span><textarea class="in" rows="2" oninput="SC.note=this.value" placeholder="예: 주차는 뒷문, 아이들 간식 챙기기">${esc(SC.note)}</textarea></label>
     <label class="f"><span>네이버지도 링크 (선택)</span><input class="in" value="${esc(SC.url)}" onchange="lgLink2(this)" placeholder="공유 링크를 붙여 넣기"></label>
     <div class="acts">${ex ? `<button class="btn danger" onclick="delSched()">삭제</button>` : ''}<button class="btn" style="flex:2" onclick="saveSched()">저장</button></div>`);
@@ -681,6 +656,7 @@ async function putSched(t, list, okMsg) {
 async function saveSched() {
   if (!(SC.title || '').trim()) return toast('제목을 입력해 주세요');
   const t = trip(SC.tid), row = { id: SC.id, date: SC.date, time: SC.time || '', icon: SC.icon, title: SC.title.trim(), note: (SC.note || '').trim(), url: (SC.url || '').trim() };
+  if (isStay(row)) { if (!SC.out || SC.out <= SC.date) return toast('체크아웃은 체크인 다음 날부터 고를 수 있어요'); Object.assign(row, { out: SC.out, rooms: (SC.rooms || '').trim(), booking: (SC.booking || '').trim() }); }
   const list = [...(t.schedule || [])], i = list.findIndex(x => x.id === row.id); if (i >= 0) list[i] = row; else list.push(row);
   await putSched(t, list, '저장했어요');
 }
@@ -699,7 +675,7 @@ function autoTitle(dateStr, exceptId) {
 const cardTitle = t => esc(t.title) + (t.place ? ` <span class="ptag">#${esc(t.place)}</span>` : '');
 function tripForm(t) {
   if (!F || F._for !== (t ? t.id : 'new')) {
-    F = t ? JSON.parse(JSON.stringify(t)) : { id: uid(), title: '', place: '', start_date: today(), end_date: addDays(today(), 1), album_url: '', memo: '', cover: '', photos: [], families: [], paid: [], lodgings: [] };
+    F = t ? JSON.parse(JSON.stringify(t)) : { id: uid(), title: '', place: '', start_date: today(), end_date: addDays(today(), 1), album_url: '', memo: '', cover: '', photos: [], families: [], paid: [] };
     if (!t) { F.title = autoTitle(F.start_date); F._auto = true; }
     F._for = t ? t.id : 'new'; COVER_SRC = null;
   }
@@ -1075,7 +1051,7 @@ function closeSheet(silent) { $('#sheet').classList.remove('open'); $('#ov').sty
 
 /* ===== 데모 데이터 ===== */
 function seedDemo() {
-  if (LS.get('seeded4', false)) return;
+  if (LS.get('seeded5', false)) return;
   LS.set('profile', null);
   const demo = [['김민수, 이지은', [['도현', 'M', 2020]]], ['박준호, 최수진', [['서윤', 'F', 2020], ['서준', 'M', 2022]]], ['정현우, 한소희', [['하준', 'M', 2019]]], ['강태양, 오미래', [['지아', 'F', 2021]]], ['윤성민, 서예린', [['시우', 'M', 2020], ['시아', 'F', 2018]]], ['임재현, 송다은', [['예준', 'M', 2020]]], ['한동욱, 배수아', [['유나', 'F', 2019]]], ['조영훈, 문지혜', [['지호', 'M', 2021], ['지안', 'F', 2023]]], ['신동현, 권나연', [['은우', 'M', 2020]]], ['홍석진, 양하늘', [['수아', 'F', 2020]]], ['류승우, 백채원', [['도윤', 'M', 2019], ['다온', 'F', 2022]]], ['남궁민, 하윤서', [['로아', 'F', 2021]]]];
   const fams = demo.map(([ad, ks], i) => ({ id: uid(), name: splitNames(ad).join('·'), adults: ad, kids: ks.map(([name, gender, year]) => ({ name, gender, year })), account: i % 3 === 2 ? '' : `예시은행 000-00-00000${i}` })).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
@@ -1084,7 +1060,7 @@ function seedDemo() {
   const trips = [
     { id: uid(), title: '2026년 제1회', place: '가평', start_date: '2026-04-25', end_date: '2026-04-26', families: pick(9), album_url: 'https://photos.google.com/', memo: '첫 단체 글램핑! 밤에 다 같이 마시멜로 구움', cover: '', photos: [], paid: [] },
     { id: uid(), title: '2026년 제2회', place: '태안', start_date: '2026-08-14', end_date: '2026-08-16', families: pick(11), album_url: '', memo: '', cover: '', photos: [], paid: [] },
-    { id: uid(), title: '2026년 제3회', place: '평창', start_date: addDays(d, -1), end_date: addDays(d, 1), families: pick(10), album_url: '', memo: '', cover: '', photos: [], paid: [], lodgings: [{ id: uid(), name: '평창 눈꽃 펜션', url: '', checkin: addDays(d, -1), checkout: addDays(d, 1), rooms: '본관 1층 김민수네·이지은\n별채 박준호네', booking: '예약자 김민수 · 예약번호 A12345\n현관 비밀번호 2580#' }] },
+    { id: uid(), title: '2026년 제3회', place: '평창', start_date: addDays(d, -1), end_date: addDays(d, 1), families: pick(10), album_url: '', memo: '', cover: '', photos: [], paid: [], schedule: [{ id: uid(), date: addDays(d, -1), time: '', icon: '🏠', title: '평창 눈꽃 펜션', out: addDays(d, 1), note: '', url: '', rooms: '본관 1층 김민수네·이지은\n별채 박준호네', booking: '예약자 김민수 · 예약번호 A12345\n현관 비밀번호 2580#' }, { id: uid(), date: addDays(d, -1), time: '16:30', icon: '🎡', title: '눈썰매장', note: '', url: '' }] },
     { id: uid(), title: '2027년 제1회', place: '제주', start_date: '2027-04-10', end_date: '2027-04-12', families: pick(8), album_url: '', memo: '', cover: '', photos: [], paid: [] }
   ];
   const ex = []; const mk = (t, title, category, amount, payerIdx, mode, skip = [], day = 0) => {
@@ -1096,7 +1072,7 @@ function seedDemo() {
   mk(trips[2], '평창 펜션', '숙소', 1600000, 0, 'family'); mk(trips[2], '장보기', '장보기', 438000, 1, 'person'); mk(trips[2], '눈썰매장', '입장료', 252000, 3, 'person', [4, 9], 1);
   S.trips = trips; S.expenses = ex;
   trips.slice(0, 2).forEach(t => t.paid = settle(t).transfers.map(pkey));
-  LS.set('families', fams); LS.set('trips', trips); LS.set('expenses', ex); LS.set('seeded4', true);
+  LS.set('families', fams); LS.set('trips', trips); LS.set('expenses', ex); LS.set('seeded5', true);
 }
 
 /* ===== 시작 ===== */

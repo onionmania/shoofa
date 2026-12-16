@@ -151,5 +151,11 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from profiles where user_id = auth.uid())
 $$;
 
--- 일정 타임라인 (여행마다 시간 순서 일정)
-alter table trips add column if not exists schedule jsonb not null default '[]'::jsonb;
+-- 숙소는 일정(schedule)의 한 종류(icon='🏠')로 통합: 기존 lodgings 데이터를 일정으로 옮김
+update trips t set
+  schedule = t.schedule || coalesce((select jsonb_agg(jsonb_build_object(
+    'id', l->>'id', 'date', l->>'checkin', 'time', '', 'icon', '🏠', 'title', l->>'name',
+    'note', '', 'url', coalesce(l->>'url',''), 'out', l->>'checkout',
+    'rooms', coalesce(l->>'rooms',''), 'booking', coalesce(l->>'booking',''))) from jsonb_array_elements(t.lodgings) l where l->>'checkin' is not null), '[]'::jsonb),
+  lodgings = '[]'::jsonb
+where jsonb_array_length(t.lodgings) > 0;

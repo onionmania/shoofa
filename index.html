@@ -605,7 +605,7 @@ function infoTab(t) {
 }
 /* ===== 일정 타임라인 (수직선) ===== */
 let SC = null;
-const SCATS = [['🏠', '숙소'], ['🚗', '이동'], ['🍚', '식사'], ['🎡', '놀이'], ['🏊', '물놀이'], ['🛒', '장보기'], ['🌅', '구경'], ['🎟️', '입장'], ['🛏️', '휴식'], ['✨', '기타']];
+const SCATS = [['🏠', '숙소'], ['🍚', '식사'], ['🎡', '놀이'], ['🛒', '장보기'], ['✨', '기타']];
 const scCls = ic => 'c' + Math.max(0, SCATS.findIndex(x => x[0] === ic));
 const dowK = s => '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()];
 function tripDates(t) { const a = []; for (let d = t.start_date; d <= t.end_date && a.length < 60; d = addDays(d, 1)) a.push(d); return a; }
@@ -710,6 +710,7 @@ function scPick(ic, btn) {
 function openSched(tid, id, date) {
   const t = trip(tid), ex = id ? (t.schedule || []).find(x => x.id === id) : null;
   SC = { tid, ...(ex ? { ...ex } : { id: uid(), date: date || t.start_date, time: '', icon: '🍚', title: '', note: '', url: '', out: '', rooms: '', booking: '' }), _new: !ex };
+  if (!SCATS.some(x => x[0] === SC.icon)) SC.icon = '✨'; // 예전 종류는 기타로
   if (isStay(SC) && !SC.out) SC.out = addDays(SC.date, 1);
   const dates = [...new Set([...tripDates(t), SC.date])].sort();
   openSheet(`<h3>${ex ? '일정 수정' : '일정 추가'}</h3>

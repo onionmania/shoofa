@@ -676,6 +676,11 @@ const SCATS = [['🏠', '숙소'], ['🍚', '식사'], ['🎉', '놀이'], ['�
 const scCls = ic => 'c' + Math.max(0, SCATS.findIndex(x => x[0] === ic));
 const dowK = s => '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()];
 function tripDates(t) { const a = []; for (let d = t.start_date; d <= t.end_date && a.length < 60; d = addDays(d, 1)) a.push(d); return a; }
+/* 시간이 있는 일정은 시간순으로 자동 정렬(시간 없는 일정의 자리는 그대로) */
+function orderDay(list) {
+  const sorted = list.filter(x => x.time).sort((a, b) => a.time.localeCompare(b.time)); let k = 0;
+  return list.map(x => x.time ? sorted[k++] : x);
+}
 const noteOf = x => [x.note, x.rooms, x.booking].filter(Boolean).join('\n');
 const isStay = x => x.icon === '🏠';
 const scMap = x => /^https?:\/\//i.test(x.url || '') ? x.url : (isStay(x) ? 'https://map.naver.com/p/search/' + encodeURIComponent(x.title || '') : '');
@@ -684,7 +689,7 @@ function scheduleSec(t) {
   const autos = [];
   const base = tripDates(t), days = [...new Set([...base, ...items.concat(autos).map(x => x.date).filter(Boolean)])].sort();
   const body = days.map(d => {
-    const list = autos.filter(x => x.date === d).concat(items.filter(x => x.date === d));
+    const list = autos.filter(x => x.date === d).concat(orderDay(items.filter(x => x.date === d)));
     const n = base.indexOf(d);
     return `<div class="tday" data-d="${d}"><div class="tdh"><span class="tdchip">${n >= 0 ? `🐥 ${n + 1}일차` : '🐥 그 밖의 날'}<small>${md(d)} (${dowK(d)})</small></span><button class="chk" onclick="openSched('${t.id}','','${d}')">+ 일정</button></div>
       <div class="tl"><div class="tempty" ${list.length ? 'hidden' : ''}>아직 일정이 없어요 🌱</div>${list.map((x, i) => { const stay = !x.auto && isStay(x), map = x.auto ? '' : scMap(x); return `<div class="ti ${i === list.length - 1 ? 'last' : ''} ${x.auto ? 'auto' : ''}" data-id="${x.auto ? '' : x.id}" onclick="if(window._nc)return;openSched('${t.id}','${x.auto ? x.sid : x.id}')" ${x.auto ? '' : `onpointerdown="dgDown(event,'${t.id}')" oncontextmenu="return false"`}>
@@ -692,7 +697,7 @@ function scheduleSec(t) {
         <div class="tc"><div class="tt">${x.time ? `<span class="tmk">${esc(x.time)}</span>` : ''}${stay ? '<span class="stg">숙소</span>' : ''}<b>${esc(x.title)}</b>${map ? `<a class="tmap" href="${esc(map)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍 ${/^https?:\/\//i.test(x.url || '') ? '지도 열기' : '지도 검색'}</a>` : ''}</div>
           ${noteOf(x) ? `<div class="tn">${esc(noteOf(x))}</div>` : ''}</div></div>`; }).join('')}</div></div>`;
   }).join('');
-  return `<div class="sec" style="margin-top:0"><h2>일정<span>${(t.schedule || []).length}개</span></h2></div><div class="dghint">길게 누르면 끌어서 순서·날짜 변경, 짧게 누르면 수정</div><div class="box tlbox">${body}</div><div style="height:14px"></div>`;
+  return `<div class="sec" style="margin-top:0"><h2>일정<span>${(t.schedule || []).length}개</span></h2></div><div class="dghint">길게 누르면 끌어서 이동, 짧게 누르면 수정 · 시간이 있는 일정은 자동으로 시간순</div><div class="box tlbox">${body}</div><div style="height:14px"></div>`;
 }
 /* ===== 일정 끌어서 순서 바꾸기 ===== */
 let DG = null;
@@ -753,11 +758,28 @@ function dgPlace() {
   void document.body.offsetHeight;
   els.forEach(x => { if (x.style.transform) { x.style.transition = 'transform .24s cubic-bezier(.2,.8,.2,1)'; x.style.transform = ''; } });
 }
+function dgSnap(D) {
+  const t = trip(D.tid); if (!t) return;
+  const byId = new Map((t.schedule || []).map(x => [x.id, x])), tls = [...document.querySelectorAll('.tday')];
+  const els = [...document.querySelectorAll('.tl .ti')], first = new Map(els.map(x => [x, x.getBoundingClientRect().top]));
+  let changed = false;
+  tls.forEach(dd => {
+    const tl = dd.querySelector('.tl'), cur = [...tl.querySelectorAll('.ti:not(.auto)')];
+    const items = cur.map(el => ({ ...(byId.get(el.dataset.id) || {}), _el: el })), ord = orderDay(items);
+    if (ord.some((x, i) => x._el !== cur[i])) { changed = true; ord.forEach(x => tl.appendChild(x._el)); }
+  });
+  if (!changed) return;
+  dgFix();
+  els.forEach(x => { const d = first.get(x) - x.getBoundingClientRect().top; if (d && x !== D.ti) { x.style.transition = 'none'; x.style.transform = `translateY(${d}px)`; } });
+  void document.body.offsetHeight;
+  els.forEach(x => { if (x.style.transform) { x.style.transition = 'transform .24s cubic-bezier(.2,.8,.2,1)'; x.style.transform = ''; } });
+}
 function dgEnd() {
   if (!DG) return; const D = DG; DG = null;
   cancelAnimationFrame(D.raf);
   window.removeEventListener('pointermove', dgMove); window.removeEventListener('pointerup', dgEnd); window.removeEventListener('pointercancel', dgEnd);
   window._nc = true; setTimeout(() => { window._nc = false; }, 350);
+  dgSnap(D);
   const r = D.ti.getBoundingClientRect();
   D.fl.style.transition = 'left .2s ease, top .2s cubic-bezier(.2,.8,.2,1), transform .2s ease, box-shadow .2s ease';
   D.fl.style.left = r.left + 'px'; D.fl.style.top = r.top + 'px'; D.fl.classList.add('drop');
@@ -769,7 +791,8 @@ function dgEnd() {
       const x = byId.get(el.dataset.id); if (!x) return; const nx = { ...x, date: dd.dataset.d };
       out.push(nx);
     }));
-    const sig = a => JSON.stringify(a.map(x => [x.id, x.date])), old = t.schedule || [];
+    const sig = a => JSON.stringify([...new Set(a.map(x => x.date))].sort().map(d => [d, a.filter(x => x.date === d).map(x => x.id)])), old = t.schedule || [];
+    { const days = [...new Set(out.map(x => x.date))]; const norm = []; days.forEach(d => norm.push(...orderDay(out.filter(x => x.date === d)))); out.length = 0; out.push(...norm); }
     if (out.length !== old.length || sig(out) === sig(old)) { render(); return; }
     t.schedule = out; render();
     try { await db.update('trips', t.id, { schedule: out }); }
